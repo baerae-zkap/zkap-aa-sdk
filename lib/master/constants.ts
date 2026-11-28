@@ -80,6 +80,7 @@ export const MASTER_OP_SIGNER_KEY_TYPES: readonly number[] = Object.freeze([
  * Byte length of a full cosigned master op signature
  * (`abi.encode(uint8[] [0, 1], bytes[] [zkSignature, cosignerSignature])`):
  * one zk proof (initial master key) or three proofs (operational master key).
+ * It is also the length of a cosigned account message signature (see `checkCosignedSignature`).
  */
 export const MASTER_OP_SIGNATURE_LENGTH: { readonly singleProof: number; readonly threeProofs: number } =
   Object.freeze({ singleProof: 1120, threeProofs: 1760 });

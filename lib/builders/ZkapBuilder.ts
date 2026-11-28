@@ -14,6 +14,7 @@ import {
   PaymasterService,
   PaymasterServiceConfig,
 } from "../utils/PaymasterService";
+import { encodeCreateAccountCalldata } from "../utils/createAccount";
 
 type BatchCallArg = { target: string; value: bigint; data: string };
 
@@ -76,8 +77,10 @@ export class ZkapBuilder extends BaseAccountBuilder {
    * the wallet does not exist yet and on-chain estimation is impossible.
    *
    * On a local test chain the smallest callGasLimit with which this `updateKeys` (installing
-   * the 3-of-6 zk + cosigner + passkey master key) succeeded was 1,202,822; this keeps
-   * roughly 1.5x of that. Under-declaring is the expensive failure: execution reverts
+   * the 3-of-6 zk + cosigner + passkey master key) succeeded was 1,202,822 for a wallet
+   * deployed without a tx key and 1,230,744 for a wallet deployed with a copy of its initial
+   * master key as tx key (see `encodeInitialTxKey`); this keeps roughly 1.50x and 1.46x of
+   * those, so one value serves both forms. Under-declaring is the expensive failure: execution reverts
    * on-chain, the op is still charged, and the wallet stays deployed with its initial keys.
    * Over-declaring is cheap but not free: EntryPoint v0.8 charges 10% of the unused
    * callGasLimit as a penalty. Re-measure whenever the contracts are redeployed.
@@ -652,7 +655,10 @@ export class ZkapBuilder extends BaseAccountBuilder {
    * Only needed when the wallet has not been deployed yet.
    * @param zkapFactory Address of the ZkapFactory contract
    * @param salt Deterministic salt (use `computeSalt(aud, sub)`)
-   * @param keys Encoded master key and tx key
+   * @param keys Encoded master key and tx key. Both are part of the address derivation;
+   *   build `encodedTxKey` with `encodeInitialTxKey`.
+   * @throws AaOperationError `INPUT_INVALID_ADDRESS` for a bad factory address; see
+   *   `encodeCreateAccountCalldata` for the salt and key checks.
    */
   setInitCode(
     zkapFactory: string,
@@ -667,13 +673,7 @@ export class ZkapBuilder extends BaseAccountBuilder {
       });
     }
     const { encodedMasterKey, encodedTxKey } = keys;
-    const callDataBuilder = new CallDataBuilder(ZkapAccountFactoryABI);
-
-    const callData = callDataBuilder.encode("createAccount", [
-      salt,
-      encodedMasterKey,
-      encodedTxKey,
-    ]);
+    const callData = encodeCreateAccountCalldata({ salt, encodedMasterKey, encodedTxKey });
 
     const initCode = ethers.concat([zkapFactory, callData]);
 

@@ -7,6 +7,94 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-11-28
+
+Adds a second initial tx key form — a copy of the initial master key — with
+its encoding and classification, and pure functions to build, check and
+verify account message signatures (ERC-1271 / ERC-6492) and to parse and
+check EIP-4361 messages.
+
+**Why:** a wallet deployed with a copy of its initial master key as tx key can
+have a message signature verified through ERC-6492 before it is deployed. The
+tx key is part of the wallet address, so this form has to be chosen
+explicitly and encoded the same way everywhere, and `classifyMasterKey` has to
+recognise such a wallet as freshly deployed. The message functions compute
+the digest the account's keys sign, check a cosigned signature's shape, wrap
+it for an undeployed wallet and interpret the deployless validator's result,
+all without network access of their own.
+
+### Added
+
+- **Initial tx key forms** — `encodeInitialTxKey(kind, encodedInitialMasterKey)`
+  and type `InitialTxKey` (`"empty"` | `"master"`). `"empty"` returns `"0x"`;
+  `"master"` returns the initial master key unchanged after checking it with
+  `parseInitialMasterKey`. There is no default.
+- **`encodeCreateAccountCalldata({ salt, encodedMasterKey, encodedTxKey })`**
+  (type `CreateAccountCalldataParams`) — the factory `createAccount` calldata,
+  used by `setInitCode` and for ERC-6492 wrapping.
+- **`MasterKeyClassification.initialTxKey`** — `"empty"` or `"master"` on an
+  `"initial"` result, absent on every other kind.
+- **Account message signatures** — `accountMessageDigest` (types
+  `AccountMessageDigestParams`, `AccountMessageDigest`),
+  `decodeAccountSignature` (`DecodedAccountSignature`),
+  `checkCosignedSignature` (`CheckCosignedSignatureParams`,
+  `CosignedSignatureParts`). `checkCosignedSignature` checks the layout, the
+  binding of the zk signature to the signed hash and the cosigner's address;
+  it does not verify the zk proof.
+- **ERC-6492** — `ERC6492_MAGIC_SUFFIX`, `ERC6492_VALIDATOR_BYTECODE`,
+  `encodeErc6492Signature`, `encodeErc6492ValidatorCall`,
+  `decodeErc6492ValidatorResult`, `verifyErc6492Signature` (types
+  `Erc6492SignatureParams`, `Erc6492ValidatorCallParams`,
+  `Erc6492ValidationResult`, `Erc6492EthCall`,
+  `VerifyErc6492SignatureOptions`). A revert is reported as invalid; a call
+  that fails without revert data throws `AaFetchError`.
+- **EIP-4361** — `parseSiweMessage`, `checkSiweMessage`, `SiweMessageError`,
+  `SiweMessageRejection`, `isSiweMessageError` (types `SiweMessageFields`,
+  `SiweMessagePolicy`, `SiweMessageValidity`). A strict parser and a policy
+  check with a fixed check order; the allowed values come from the caller's
+  policy.
+- **Fixtures** `fixtures/birth-txkey-6492-vectors.json` and
+  `fixtures/siwe-message-vectors.json`, exported as
+  `@baerae/zkap-aa/fixtures/birth-txkey-6492-vectors.json` and
+  `@baerae/zkap-aa/fixtures/siwe-message-vectors.json`. The zk part of the
+  first file's signatures is a stand-in for a test double of the Groth16
+  verifier, so compare encodings only.
+- **`THIRD_PARTY_NOTICES.md`**, shipped in the package: the MIT notice of the
+  validator bytecode's source (viem).
+
+### Changed
+
+- **`classifyMasterKey`**: a wallet in its initial state whose tx key is a copy
+  of its initial master key is now `"initial"` (with `initialTxKey: "master"`)
+  instead of `"other"`. Such a state exists only at an address derived with
+  that tx key. **Versions before 0.3.3 classify these wallets as `"other"`.**
+  Recognising them needs the reader's `maxTxKeys` ≥ 2 (default 5); with 1 they
+  stay `"other"`, with the truncated tx key read among the reasons.
+- **`"initial"` results carry `initialTxKey`.** Code that compares the whole
+  result object (for example `toEqual` in tests) must add the field.
+- **`"initial"` is wider:** it meant "no tx key"; it now means "no tx key, or a
+  copy of the initial master key". With `initialTxKey: "master"` the tx key is
+  live, and calls signed with it can pass — do not read `"initial"` as "nothing
+  can run yet".
+- **`"other"` reasons**: when the master key matches the initial layout but the
+  tx key is neither empty nor a copy of it, the reasons now also list why the
+  tx key is not a copy (`tx key is not a copy of the …: …`). Every other state
+  gives the same reasons as 0.3.2.
+- **`setInitCode`** with a malformed salt or key hex throws `AaOperationError`
+  (`INPUT_OUT_OF_RANGE` / `INPUT_INVALID_FORMAT`) instead of an ethers error.
+- **Addresses depend on the form.** The same salt and master key give different
+  addresses for `"empty"` and `"master"`; this package has no default form.
+
+### Unchanged
+
+- The bytes `setInitCode` produces for the same inputs, every gas constant
+  (`UPDATE_KEYS_CALL_GAS` stays 1,800,000: about 1.50x and 1.46x the smallest
+  callGasLimit measured on a local test chain for the two forms), the dummy
+  signatures, and the bytes of `fixtures/master-key-cosign-vectors.json`.
+- `ZkOidcSigner` behaviour (its JSDoc now notes that `signUserOpHash` also
+  signs an account message digest), the error code catalog, and the reader's
+  runtime behaviour, including the default and minimum of `maxTxKeys`.
+
 ## [0.3.2] - 2026-11-18
 
 Raises the verification budget of an address key so that ops signed only by

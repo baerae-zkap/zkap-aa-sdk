@@ -51,6 +51,11 @@ export interface AccountReaderOptions {
    * cap). The account contract has its own limit; this exists for forward
    * compatibility only. Integer ≥ 1. Also the tx-key window of
    * {@link AccountReader.readKeyState}; master keys always use a window of 5.
+   *
+   * {@link AccountReader.classifyMasterKey} needs a window of at least 2 to
+   * recognise an initial wallet whose tx keys are a copy of its initial master
+   * key (`initialTxKey: "master"`). With 1, such a wallet reads as truncated and
+   * classifies as `"other"`, with the truncated read among the reasons.
    */
   maxTxKeys?: number;
   /** See {@link BatchCallerOptions.isRevertError}. Only matters on chains without Multicall3. */
@@ -444,6 +449,10 @@ export class AccountReader {
    * `expected.cosigner` may be one address for both layouts or, when wallets are
    * deployed with one cosigner and operated with another, the split form
    * `{ initial, operational }` (`MasterKeyCosigners`).
+   *
+   * An `"initial"` result carries `initialTxKey`: `"empty"` when the wallet has
+   * no tx key, `"master"` when its tx keys are a copy of the initial master key.
+   * The latter needs `maxTxKeys` ≥ 2 (see {@link AccountReaderOptions.maxTxKeys}).
    *
    * @throws `AaFetchError` when the read fails — a failed read is never reported
    *   as `"other"`.
