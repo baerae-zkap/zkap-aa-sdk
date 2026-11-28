@@ -28,7 +28,8 @@ export class ZkOidcSigner implements IUserOpSigner {
    *   - [0] hanchor: Anchor hash
    *   - [1] h_ctx: Context hash
    *   - [2] root: Merkle root
-   *   - [3] h_sign_userop: UserOp hash (mod SNARK_SCALAR_FIELD)
+   *   - [3] h_sign_userop: the 32-byte hash being signed, mod SNARK_SCALAR_FIELD
+   *     (a `userOpHash`, or an account message `digest`; see `signUserOpHash`)
    *   - [4] lhs: Left-hand side sum
    *   - [5] h_aud_list: Audience list hash
    * @param data.jwtExpList - K elements: jwt_exp (Unix timestamp) for each proof
@@ -120,6 +121,17 @@ export class ZkOidcSigner implements IUserOpSigner {
     this.proofs = data.proofs;
   }
 
+  /**
+   * Returns the zk key's signature over a 32-byte hash: the ABI-encoded proof data, as a
+   * one-element list.
+   *
+   * Any 32-byte hash works, whatever it is a hash of; the proof's `sharedInputs[3]` must
+   * equal the hash mod SNARK_SCALAR_FIELD (BN254 scalar field), or this throws
+   * `SIGNER_PROOF_INVALID`. Besides a `userOpHash`, use it for the `digest` of an account
+   * message (`accountMessageDigest().digest`). One signature does not serve both a
+   * UserOperation and a message: they sign different hashes.
+   * @param userOpHash - The 32-byte hash to sign (0x-prefixed hex).
+   */
   async signUserOpHash(userOpHash: string): Promise<string[]> {
     if (!this.sharedInputs || !this.jwtExpList || !this.partialRhsList || !this.proofs) {
       throw new AaOperationError({

@@ -560,7 +560,7 @@ describe("onchain master key — classify and reconstruct", () => {
     });
 
     it("classifies the fixture's initial state as initial", () => {
-      expect(classifyMasterKey(vectorInitialState(), EXPECTED)).toEqual({ kind: "initial", reasons: [] });
+      expect(classifyMasterKey(vectorInitialState(), EXPECTED)).toEqual({ kind: "initial", reasons: [], initialTxKey: "empty" });
     });
 
     it("does not modify the state it is given", () => {
@@ -935,7 +935,7 @@ describe("onchain master key — classify and reconstruct", () => {
     });
 
     it("initial: the fixture wallet right after deployment", () => {
-      expect(classifyMasterKey(vectorInitialState(), EXPECTED)).toEqual({ kind: "initial", reasons: [] });
+      expect(classifyMasterKey(vectorInitialState(), EXPECTED)).toEqual({ kind: "initial", reasons: [], initialTxKey: "empty" });
     });
 
     it("initial: compares addresses case-insensitively", () => {
@@ -1084,7 +1084,7 @@ describe("onchain master key — split cosigner form", () => {
   describe("classifyMasterKey", () => {
     it("initial wallet whose [1] is the initial cosigner → initial", () => {
       const c = classifyMasterKey(withSigner(vectorInitialState, INITIAL), SPLIT);
-      expect(c).toEqual({ kind: "initial", reasons: [] });
+      expect(c).toEqual({ kind: "initial", reasons: [], initialTxKey: "empty" });
     });
 
     it.each([

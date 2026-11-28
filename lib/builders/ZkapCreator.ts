@@ -18,7 +18,11 @@ export interface ZkapCreatorInfo {
   salt: string;
   /** ABI-encoded master key used for account ownership. */
   encodedMasterKey: string;
-  /** ABI-encoded transaction key used for signing operations. */
+  /**
+   * ABI-encoded tx key the wallet is deployed with. It is part of the address
+   * derivation: the same master key with a different tx key gives a different address.
+   * Build the two initial forms with `encodeInitialTxKey`.
+   */
   encodedTxKey: string;
   /**
    * Upper bound for `gasLimit` in internal `eth_estimateGas` calls.

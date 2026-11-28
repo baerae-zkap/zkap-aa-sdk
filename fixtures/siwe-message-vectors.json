@@ -1,0 +1,1091 @@
+{
+  "description": "Known-answer vectors for the strict EIP-4361 (Sign-In with Ethereum) parser and policy check of @baerae/zkap-aa.",
+  "notes": [
+    "accept: parseSiweMessage(message) equals fields; checkSiweMessage(fields, policies[policy], new Date(now)) equals validity.",
+    "rejectParse: parseSiweMessage(message) throws a SiweMessageError with this reason and stage \"syntax\".",
+    "rejectCheck: message parses; checkSiweMessage(parsed, policies[policy], new Date(now)) throws a SiweMessageError with this reason and stage \"policy\".",
+    "All field values are strings exactly as written in the message; an optional field the message lacks has no key.",
+    "validity values are UTC unix milliseconds. Without an Expiration Time, expiresAtMs is Issued At + maxLifetimeSeconds.",
+    "Fraction digits beyond milliseconds are truncated. clockToleranceSeconds applies to Issued At and Not Before, not to expiry.",
+    "Policy checks run in a fixed order and the first failure is reported; the two-violations vectors pin that order.",
+    "The text of the utf8-multibyte vector is written with \\u escapes so that this file is ASCII only."
+  ],
+  "policies": {
+    "base": {
+      "maxLength": 1024,
+      "domains": [
+        "wallet.example.com"
+      ],
+      "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+      "statement": "Sign in to prove ownership of this wallet.",
+      "uri": "https://wallet.example.com",
+      "chainId": 8216,
+      "expirationTime": "required",
+      "maxLifetimeSeconds": 300,
+      "clockToleranceSeconds": 30
+    },
+    "no-statement": {
+      "maxLength": 1024,
+      "domains": [
+        "wallet.example.com"
+      ],
+      "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+      "statement": null,
+      "uri": "https://wallet.example.com",
+      "chainId": 8216,
+      "expirationTime": "required",
+      "maxLifetimeSeconds": 300,
+      "clockToleranceSeconds": 30
+    },
+    "empty-statement": {
+      "maxLength": 1024,
+      "domains": [
+        "wallet.example.com"
+      ],
+      "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+      "statement": "",
+      "uri": "https://wallet.example.com",
+      "chainId": 8216,
+      "expirationTime": "required",
+      "maxLifetimeSeconds": 300,
+      "clockToleranceSeconds": 30
+    },
+    "no-expiration-time": {
+      "maxLength": 1024,
+      "domains": [
+        "wallet.example.com"
+      ],
+      "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+      "statement": "Sign in to prove ownership of this wallet.",
+      "uri": "https://wallet.example.com",
+      "chainId": 8216,
+      "expirationTime": "absent",
+      "maxLifetimeSeconds": 300,
+      "clockToleranceSeconds": 30
+    },
+    "template": {
+      "maxLength": 1024,
+      "domains": [
+        "wallet.example.com"
+      ],
+      "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+      "statement": "Sign in to {domain} as {address} on chain {chainId}.",
+      "uri": "https://{domain}/login",
+      "chainId": 8216,
+      "expirationTime": "required",
+      "maxLifetimeSeconds": 300,
+      "clockToleranceSeconds": 30
+    },
+    "lowercase-address": {
+      "maxLength": 1024,
+      "domains": [
+        "wallet.example.com"
+      ],
+      "address": "0xe8ca0643df03d6a1407ddd4869394eed754be04f",
+      "statement": "Sign in to prove ownership of this wallet.",
+      "uri": "https://wallet.example.com",
+      "chainId": 8216,
+      "expirationTime": "required",
+      "maxLifetimeSeconds": 300,
+      "clockToleranceSeconds": 30
+    },
+    "uppercase-address": {
+      "maxLength": 1024,
+      "domains": [
+        "wallet.example.com"
+      ],
+      "address": "0xE8CA0643DF03D6A1407DDD4869394EED754BE04F",
+      "statement": "Sign in to prove ownership of this wallet.",
+      "uri": "https://wallet.example.com",
+      "chainId": 8216,
+      "expirationTime": "required",
+      "maxLifetimeSeconds": 300,
+      "clockToleranceSeconds": 30
+    },
+    "exact-length": {
+      "maxLength": 307,
+      "domains": [
+        "wallet.example.com"
+      ],
+      "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+      "statement": "Sign in to prove ownership of this wallet.",
+      "uri": "https://wallet.example.com",
+      "chainId": 8216,
+      "expirationTime": "required",
+      "maxLifetimeSeconds": 300,
+      "clockToleranceSeconds": 30
+    },
+    "one-under-length": {
+      "maxLength": 306,
+      "domains": [
+        "wallet.example.com"
+      ],
+      "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+      "statement": "Sign in to prove ownership of this wallet.",
+      "uri": "https://wallet.example.com",
+      "chainId": 8216,
+      "expirationTime": "required",
+      "maxLifetimeSeconds": 300,
+      "clockToleranceSeconds": 30
+    },
+    "string-chain-id": {
+      "maxLength": 1024,
+      "domains": [
+        "wallet.example.com"
+      ],
+      "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+      "statement": "Sign in to prove ownership of this wallet.",
+      "uri": "https://wallet.example.com",
+      "chainId": "8216",
+      "expirationTime": "required",
+      "maxLifetimeSeconds": 300,
+      "clockToleranceSeconds": 30
+    },
+    "two-domains": {
+      "maxLength": 1024,
+      "domains": [
+        "login.example.com",
+        "wallet.example.com"
+      ],
+      "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+      "statement": "Sign in to prove ownership of this wallet.",
+      "uri": "https://wallet.example.com",
+      "chainId": 8216,
+      "expirationTime": "required",
+      "maxLifetimeSeconds": 300,
+      "clockToleranceSeconds": 30
+    }
+  },
+  "accept": [
+    {
+      "id": "expiration-time",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000
+      }
+    },
+    {
+      "id": "no-statement",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "no-statement",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000
+      }
+    },
+    {
+      "id": "empty-statement",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\n\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "empty-statement",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000
+      }
+    },
+    {
+      "id": "no-expiration-time",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z",
+      "policy": "no-expiration-time",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000
+      }
+    },
+    {
+      "id": "not-before",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nNot Before: 2026-01-01T00:00:30Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z",
+        "notBefore": "2026-01-01T00:00:30Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000,
+        "notBeforeMs": 1767225630000
+      }
+    },
+    {
+      "id": "not-before-equals-issued-at",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nNot Before: 2026-01-01T00:00:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z",
+        "notBefore": "2026-01-01T00:00:00Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000,
+        "notBeforeMs": 1767225600000
+      }
+    },
+    {
+      "id": "not-before-at-tolerance-edge",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nNot Before: 2026-01-01T00:00:30Z",
+      "policy": "base",
+      "now": "2026-01-01T00:00:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z",
+        "notBefore": "2026-01-01T00:00:30Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000,
+        "notBeforeMs": 1767225630000
+      }
+    },
+    {
+      "id": "not-before-without-expiration-time",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nNot Before: 2026-01-01T00:04:59.999Z",
+      "policy": "no-expiration-time",
+      "now": "2026-01-01T00:04:59Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "notBefore": "2026-01-01T00:04:59.999Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000,
+        "notBeforeMs": 1767225899999
+      }
+    },
+    {
+      "id": "fraction-offset-one-ms-before-expiry",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T09:00:00.250+09:00\nExpiration Time: 2026-01-01T09:05:00.2509+09:00",
+      "policy": "base",
+      "now": "2026-01-01T00:05:00.249Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T09:00:00.250+09:00",
+        "expirationTime": "2026-01-01T09:05:00.2509+09:00"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600250,
+        "expiresAtMs": 1767225900250
+      }
+    },
+    {
+      "id": "negative-offset",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2025-12-31T19:30:00-04:30\nExpiration Time: 2025-12-31T19:35:00-04:30",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2025-12-31T19:30:00-04:30",
+        "expirationTime": "2025-12-31T19:35:00-04:30"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000
+      }
+    },
+    {
+      "id": "template-placeholders",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to wallet.example.com as 0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f on chain 8216.\n\nURI: https://wallet.example.com/login\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "template",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to wallet.example.com as 0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f on chain 8216.",
+        "uri": "https://wallet.example.com/login",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000
+      }
+    },
+    {
+      "id": "lowercase-address",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xe8ca0643df03d6a1407ddd4869394eed754be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "lowercase-address",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xe8ca0643df03d6a1407ddd4869394eed754be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000
+      }
+    },
+    {
+      "id": "uppercase-address",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8CA0643DF03D6A1407DDD4869394EED754BE04F\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "uppercase-address",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8CA0643DF03D6A1407DDD4869394EED754BE04F",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000
+      }
+    },
+    {
+      "id": "issued-at-tolerance-edge",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:30Z\nExpiration Time: 2026-01-01T00:05:30Z",
+      "policy": "base",
+      "now": "2026-01-01T00:00:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:30Z",
+        "expirationTime": "2026-01-01T00:05:30Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225630000,
+        "expiresAtMs": 1767225930000
+      }
+    },
+    {
+      "id": "length-at-limit",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "exact-length",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000
+      }
+    },
+    {
+      "id": "chain-id-string-policy",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "string-chain-id",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000
+      }
+    },
+    {
+      "id": "second-listed-domain",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "two-domains",
+      "now": "2026-01-01T00:01:00Z",
+      "fields": {
+        "domain": "wallet.example.com",
+        "address": "0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f",
+        "statement": "Sign in to prove ownership of this wallet.",
+        "uri": "https://wallet.example.com",
+        "version": "1",
+        "chainId": "8216",
+        "nonce": "Bx7kQ2mZp9Lr4Wd1",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expirationTime": "2026-01-01T00:05:00Z"
+      },
+      "validity": {
+        "issuedAtMs": 1767225600000,
+        "expiresAtMs": 1767225900000
+      }
+    }
+  ],
+  "rejectParse": [
+    {
+      "id": "utf8-multibyte",
+      "message": "Ownership proof \ud83d\udd10 \uc18c\uc720 \uc99d\uba85",
+      "reason": "SIWE_CHARSET"
+    },
+    {
+      "id": "crlf-line-endings",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\r\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\r\n\r\nSign in to prove ownership of this wallet.\r\n\r\nURI: https://wallet.example.com\r\nVersion: 1\r\nChain ID: 8216\r\nNonce: Bx7kQ2mZp9Lr4Wd1\r\nIssued At: 2026-01-01T00:00:00Z\r\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_CHARSET"
+    },
+    {
+      "id": "tab-in-statement",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in\tto prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_CHARSET"
+    },
+    {
+      "id": "trailing-newline",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\n",
+      "reason": "SIWE_TRAILING_NEWLINE"
+    },
+    {
+      "id": "empty-message",
+      "message": "",
+      "reason": "SIWE_HEADER"
+    },
+    {
+      "id": "header-case",
+      "message": "wallet.example.com Wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_HEADER"
+    },
+    {
+      "id": "header-missing-colon",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_HEADER"
+    },
+    {
+      "id": "scheme-prefix",
+      "message": "https://wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_SCHEME_NOT_ALLOWED"
+    },
+    {
+      "id": "empty-domain",
+      "message": " wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_DOMAIN"
+    },
+    {
+      "id": "domain-with-space",
+      "message": "wallet example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_DOMAIN"
+    },
+    {
+      "id": "domain-port-not-digits",
+      "message": "wallet.example.com:80a wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_DOMAIN"
+    },
+    {
+      "id": "address-missing",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:",
+      "reason": "SIWE_ADDRESS"
+    },
+    {
+      "id": "address-39-hex",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ADDRESS"
+    },
+    {
+      "id": "address-41-hex",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f0\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ADDRESS"
+    },
+    {
+      "id": "address-bad-checksum",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xe8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ADDRESS"
+    },
+    {
+      "id": "address-uppercase-prefix",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0XE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ADDRESS"
+    },
+    {
+      "id": "no-blank-line-after-address",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_LAYOUT"
+    },
+    {
+      "id": "no-blank-line-after-statement",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_LAYOUT"
+    },
+    {
+      "id": "four-blank-lines-after-address",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\n\n\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_FIELD_ORDER"
+    },
+    {
+      "id": "ends-after-address-blank-line",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n",
+      "reason": "SIWE_TRAILING_NEWLINE"
+    },
+    {
+      "id": "ends-after-address",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nx",
+      "reason": "SIWE_LAYOUT"
+    },
+    {
+      "id": "statement-double-quote",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to \"prove\" ownership.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_STATEMENT"
+    },
+    {
+      "id": "statement-percent",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in 100%\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_STATEMENT"
+    },
+    {
+      "id": "missing-version",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_FIELD_ORDER"
+    },
+    {
+      "id": "chain-id-before-version",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nChain ID: 8216\nVersion: 1\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_FIELD_ORDER"
+    },
+    {
+      "id": "nonce-before-chain-id",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nNonce: Bx7kQ2mZp9Lr4Wd1\nChain ID: 8216\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_FIELD_ORDER"
+    },
+    {
+      "id": "duplicate-nonce",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_FIELD_ORDER"
+    },
+    {
+      "id": "unknown-tag",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nComment: hello",
+      "reason": "SIWE_FIELD_ORDER"
+    },
+    {
+      "id": "not-before-before-expiration-time",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nNot Before: 2026-01-01T00:00:30Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_FIELD_ORDER"
+    },
+    {
+      "id": "extra-line-at-end",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nextra",
+      "reason": "SIWE_FIELD_ORDER"
+    },
+    {
+      "id": "lowercase-uri-tag",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nuri: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_FIELD_ORDER"
+    },
+    {
+      "id": "missing-issued-at",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_FIELD_ORDER"
+    },
+    {
+      "id": "uri-without-scheme",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_URI"
+    },
+    {
+      "id": "uri-with-space",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com/a b\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_URI"
+    },
+    {
+      "id": "uri-bad-percent-encoding",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com/%zz\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_URI"
+    },
+    {
+      "id": "version-2",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 2\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_VERSION"
+    },
+    {
+      "id": "chain-id-with-letter",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 82a6\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_CHAIN_ID"
+    },
+    {
+      "id": "chain-id-empty",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: \nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_CHAIN_ID"
+    },
+    {
+      "id": "nonce-7-chars",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2m\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_NONCE"
+    },
+    {
+      "id": "nonce-with-dash",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7k-Q2mZp9\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_NONCE"
+    },
+    {
+      "id": "issued-at-date-only",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ISSUED_AT"
+    },
+    {
+      "id": "issued-at-without-zone",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ISSUED_AT"
+    },
+    {
+      "id": "issued-at-month-13",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-13-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ISSUED_AT"
+    },
+    {
+      "id": "issued-at-february-30",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-02-30T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ISSUED_AT"
+    },
+    {
+      "id": "issued-at-second-60",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:60Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ISSUED_AT"
+    },
+    {
+      "id": "issued-at-lowercase-t",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01t00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ISSUED_AT"
+    },
+    {
+      "id": "issued-at-lowercase-z",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ISSUED_AT"
+    },
+    {
+      "id": "issued-at-empty-fraction",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00.Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ISSUED_AT"
+    },
+    {
+      "id": "issued-at-offset-hour-24",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00+24:00\nExpiration Time: 2026-01-01T00:05:00Z",
+      "reason": "SIWE_ISSUED_AT"
+    },
+    {
+      "id": "expiration-time-without-zone",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00",
+      "reason": "SIWE_EXPIRATION_TIME"
+    },
+    {
+      "id": "not-before-with-space",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nNot Before: 2026-01-01 00:00:30Z",
+      "reason": "SIWE_NOT_BEFORE"
+    },
+    {
+      "id": "request-id-with-space",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nRequest ID: abc def",
+      "reason": "SIWE_REQUEST_ID"
+    },
+    {
+      "id": "resource-without-dash",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nResources:\nhttps://wallet.example.com/terms",
+      "reason": "SIWE_RESOURCES"
+    },
+    {
+      "id": "resource-not-a-uri",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nResources:\n- not a uri",
+      "reason": "SIWE_RESOURCES"
+    }
+  ],
+  "rejectCheck": [
+    {
+      "id": "too-long",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "one-under-length",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_TOO_LONG"
+    },
+    {
+      "id": "domain-suffix",
+      "message": "login.wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_DOMAIN_NOT_ALLOWED"
+    },
+    {
+      "id": "domain-with-port",
+      "message": "wallet.example.com:443 wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_DOMAIN_NOT_ALLOWED"
+    },
+    {
+      "id": "domain-with-userinfo",
+      "message": "user@wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_DOMAIN_NOT_ALLOWED"
+    },
+    {
+      "id": "domain-case",
+      "message": "Wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_DOMAIN_NOT_ALLOWED"
+    },
+    {
+      "id": "address-case",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xe8ca0643df03d6a1407ddd4869394eed754be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_ADDRESS_MISMATCH"
+    },
+    {
+      "id": "address-other",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0x0000000000000000000000000000000000000001\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_ADDRESS_MISMATCH"
+    },
+    {
+      "id": "statement-different",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet!\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_STATEMENT_MISMATCH"
+    },
+    {
+      "id": "statement-present-when-none-expected",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "no-statement",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_STATEMENT_MISMATCH"
+    },
+    {
+      "id": "empty-statement-when-none-expected",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\n\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "no-statement",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_STATEMENT_MISMATCH"
+    },
+    {
+      "id": "statement-missing",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_STATEMENT_MISMATCH"
+    },
+    {
+      "id": "statement-missing-when-empty-expected",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "empty-statement",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_STATEMENT_MISMATCH"
+    },
+    {
+      "id": "statement-template-not-filled",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com/login\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "template",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_STATEMENT_MISMATCH"
+    },
+    {
+      "id": "uri-different",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com/\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_URI_MISMATCH"
+    },
+    {
+      "id": "uri-template-mismatch",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to wallet.example.com as 0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f on chain 8216.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "template",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_URI_MISMATCH"
+    },
+    {
+      "id": "chain-id-leading-zero",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 08216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_CHAIN_ID_MISMATCH"
+    },
+    {
+      "id": "chain-id-leading-zero-string-policy",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 08216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "string-chain-id",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_CHAIN_ID_MISMATCH"
+    },
+    {
+      "id": "chain-id-other",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 1\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_CHAIN_ID_MISMATCH"
+    },
+    {
+      "id": "request-id-present",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nRequest ID: abc123",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_REQUEST_ID_NOT_ALLOWED"
+    },
+    {
+      "id": "request-id-empty",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nRequest ID: ",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_REQUEST_ID_NOT_ALLOWED"
+    },
+    {
+      "id": "resources-present",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nResources:\n- https://wallet.example.com/terms",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_RESOURCES_NOT_ALLOWED"
+    },
+    {
+      "id": "resources-empty",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nResources:",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_RESOURCES_NOT_ALLOWED"
+    },
+    {
+      "id": "expiration-time-missing",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_EXPIRATION_TIME_REQUIRED"
+    },
+    {
+      "id": "expiration-time-present",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "no-expiration-time",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_EXPIRATION_TIME_NOT_ALLOWED"
+    },
+    {
+      "id": "lifetime-one-second-over",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:01Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_LIFETIME"
+    },
+    {
+      "id": "lifetime-zero",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:00:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_LIFETIME"
+    },
+    {
+      "id": "lifetime-negative",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2025-12-31T23:59:59Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_LIFETIME"
+    },
+    {
+      "id": "not-before-before-issued-at",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nNot Before: 2025-12-31T23:59:59Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_NOT_BEFORE_RANGE"
+    },
+    {
+      "id": "not-before-at-expiration-time",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nNot Before: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_NOT_BEFORE_RANGE"
+    },
+    {
+      "id": "not-before-at-derived-expiry",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nNot Before: 2026-01-01T00:05:00Z",
+      "policy": "no-expiration-time",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_NOT_BEFORE_RANGE"
+    },
+    {
+      "id": "issued-in-future",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:31Z\nExpiration Time: 2026-01-01T00:05:31Z",
+      "policy": "base",
+      "now": "2026-01-01T00:00:00Z",
+      "reason": "SIWE_ISSUED_IN_FUTURE"
+    },
+    {
+      "id": "not-yet-valid",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nNot Before: 2026-01-01T00:00:31Z",
+      "policy": "base",
+      "now": "2026-01-01T00:00:00Z",
+      "reason": "SIWE_NOT_YET_VALID"
+    },
+    {
+      "id": "expired-at-boundary",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:05:00Z",
+      "reason": "SIWE_EXPIRED"
+    },
+    {
+      "id": "expired-at-derived-expiry",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z",
+      "policy": "no-expiration-time",
+      "now": "2026-01-01T00:05:00Z",
+      "reason": "SIWE_EXPIRED"
+    },
+    {
+      "id": "expired-fraction-at-boundary",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T09:00:00.250+09:00\nExpiration Time: 2026-01-01T09:05:00.2509+09:00",
+      "policy": "base",
+      "now": "2026-01-01T00:05:00.250Z",
+      "reason": "SIWE_EXPIRED"
+    },
+    {
+      "id": "two-violations-length-and-domain",
+      "message": "wallet2.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "one-under-length",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_TOO_LONG"
+    },
+    {
+      "id": "two-violations-domain-and-address",
+      "message": "other.example.com wants you to sign in with your Ethereum account:\n0x0000000000000000000000000000000000000001\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_DOMAIN_NOT_ALLOWED"
+    },
+    {
+      "id": "two-violations-address-and-statement",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0x0000000000000000000000000000000000000001\n\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_ADDRESS_MISMATCH"
+    },
+    {
+      "id": "two-violations-chain-id-and-expiration-time",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 1\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_CHAIN_ID_MISMATCH"
+    },
+    {
+      "id": "two-violations-request-id-and-resources",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:00Z\nRequest ID: abc123\nResources:",
+      "policy": "base",
+      "now": "2026-01-01T00:01:00Z",
+      "reason": "SIWE_REQUEST_ID_NOT_ALLOWED"
+    },
+    {
+      "id": "two-violations-lifetime-and-expired",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:00Z\nExpiration Time: 2026-01-01T00:05:01Z",
+      "policy": "base",
+      "now": "2026-01-01T00:06:00Z",
+      "reason": "SIWE_LIFETIME"
+    },
+    {
+      "id": "two-violations-issued-in-future-and-not-yet-valid",
+      "message": "wallet.example.com wants you to sign in with your Ethereum account:\n0xE8ca0643DF03d6A1407DdD4869394EeD754Be04f\n\nSign in to prove ownership of this wallet.\n\nURI: https://wallet.example.com\nVersion: 1\nChain ID: 8216\nNonce: Bx7kQ2mZp9Lr4Wd1\nIssued At: 2026-01-01T00:00:31Z\nExpiration Time: 2026-01-01T00:05:31Z\nNot Before: 2026-01-01T00:00:40Z",
+      "policy": "base",
+      "now": "2026-01-01T00:00:00Z",
+      "reason": "SIWE_ISSUED_IN_FUTURE"
+    }
+  ]
+}

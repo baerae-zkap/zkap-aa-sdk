@@ -13,6 +13,8 @@ TypeScript SDK for [ZKAP](https://zkap.app) smart wallets — ERC-4337 account a
 - **EOA signing** — standard private key / `ethers.Wallet` integration
 - **Gas sponsorship** — verifying and ERC-20 paymaster support
 - **Batch transactions** — multiple calls in a single UserOperation
+- **Account message signatures** — ERC-1271 digest, cosigned signature checks, ERC-6492 wrapping and verification for undeployed wallets
+- **EIP-4361 (Sign-In with Ethereum)** — strict message parser and policy check
 - **Dual build** — CommonJS and ESM, works in Node.js and bundlers
 
 ## Installation
@@ -121,7 +123,7 @@ console.log('Confirmed in tx:', receipt.txHash, '— success:', receipt.success)
 
 ### 3. Derive a counterfactual wallet address
 
-A ZKAP address is `CREATE2(salt, encodedMasterKey, encodedTxKey)` — it depends on the key material the wallet will be **deployed** with, not on the identity alone. Derive it from exactly the inputs you will deploy with, or you will fund an address the deploy never targets.
+A ZKAP address is `CREATE2(salt, encodedMasterKey, encodedTxKey)` — it depends on the key material the wallet will be **deployed** with, not on the identity alone. All three inputs count: the same salt and master key with a different `encodedTxKey` give a different address. Derive it from exactly the inputs you will deploy with, or you will fund an address the deploy never targets.
 
 ```typescript
 import { computeSalt, ZkapCreator, AccountKeyBuilder, PrimitiveAccountKeyTypes } from '@baerae/zkap-aa';
@@ -148,7 +150,7 @@ const creator = new ZkapCreator({
   enUrl: CHAIN.rpcUrl,
   salt,
   encodedMasterKey,
-  encodedTxKey: '0x', // '0x' when the wallet has no separate transaction key at deploy
+  encodedTxKey: '0x', // no tx key at deploy; a different tx key here gives a different address
 });
 
 const address = await creator.deriveZkapAddress(); // factory.calcAccountAddress eth_call
@@ -156,7 +158,7 @@ const address = await creator.deriveZkapAddress(); // factory.calcAccountAddress
 
 `ZkapCreator` extends `ZkapBuilder`, and `deriveZkapAddress()` has already set both `initCode` and `sender` — so the same instance sends the wallet's first UserOp, and that op deploys it. Use `ZkapCreator` for the first op and plain `ZkapBuilder` after that.
 
-A ZKAP wallet with a zk key is deployed with the **initial cosigned master key** instead — build it with `buildInitialMasterKey` and pass that as `encodedMasterKey`. See [Cosigned master key](#cosigned-master-key).
+A ZKAP wallet with a zk key is deployed with the **initial cosigned master key** instead — build it with `buildInitialMasterKey` and pass that as `encodedMasterKey`, with an `encodedTxKey` from `encodeInitialTxKey`. See [Cosigned master key](#cosigned-master-key) and [Initial tx key forms](#initial-tx-key-forms).
 
 ## Signers
 
@@ -237,6 +239,8 @@ const signature = await signer.signUserOpHash(userOpHash);
 // Drop the proof once used — it is single-use material.
 signer.destroy();
 ```
+
+`signUserOpHash` signs any 32-byte hash the proof is bound to — also the `digest` of an account message (see [Account message signatures](#account-message-signatures-erc-1271--erc-6492)). One signature does not serve both a UserOperation and a message: they sign different hashes.
 
 All values are decimal strings and are range-checked against the BN254 scalar
 field; a malformed proof throws `AaOperationError` with
@@ -466,13 +470,39 @@ Each builder takes only the contract addresses its layout uses; extra fields in 
 
 The strict parsers `parseInitialMasterKey`, `parseOperationalMasterKey` and `parsePasskeyTxKey` read a blob back and throw unless it has the layout's shape and the builder reproduces it byte for byte. They do not check which contracts or cosigner it names — compare the returned values yourself. `decodeKeySet` decodes any key set without a shape check.
 
+### Initial tx key forms
+
+A wallet deployed with the initial master key gets one of two tx keys at deployment (type `InitialTxKey`):
+
+| Form | `encodedTxKey` | Tx key right after deployment |
+|---|---|---|
+| `"empty"` | `"0x"` | None. |
+| `"master"` | A copy of the initial master key | The same zk key + cosigner as the initial master key. |
+
+```typescript
+import { buildInitialMasterKey, encodeInitialTxKey, encodeCreateAccountCalldata } from '@baerae/zkap-aa';
+
+const initialMasterKey = buildInitialMasterKey({ contracts, zk: initialZk, cosigner: COSIGNER });
+const form = 'master'; // or 'empty' — there is no default
+const encodedTxKey = encodeInitialTxKey(form, initialMasterKey);
+
+// factory.createAccount(salt, initialMasterKey, encodedTxKey), as lowercase hex
+const createAccountCalldata = encodeCreateAccountCalldata({ salt, encodedMasterKey: initialMasterKey, encodedTxKey });
+```
+
+- **There is no default form.** The tx key is part of the address, so the same master key gives two different addresses for the two forms. Choose a form once, then derive the address and deploy with that same value.
+- `"master"` requires the second argument to be a canonical initial master key: it must pass `parseInitialMasterKey`, and it is returned exactly as given. Pass the same bytes you deploy as `encodedMasterKey`. `"empty"` returns `"0x"` and does not read the second argument. Any other `kind` throws `AaOperationError` (`INPUT_INVALID`).
+- `encodeCreateAccountCalldata` is the calldata both of the wallet's initCode (`factory ‖ calldata`, built by `setInitCode`) and of its ERC-6492 wrapping (see [Account message signatures](#account-message-signatures-erc-1271--erc-6492)). It throws `AaOperationError` for a salt outside `[0, 2^256)` (`INPUT_OUT_OF_RANGE`) or a key that is not `0x` hex of whole bytes (`INPUT_INVALID_FORMAT`).
+- A `"master"` wallet has a live tx key from the start: calls signed with it (zk key + cosigner) can pass. This package's tests do not confirm that with a real zk proof. In this form a cosigned message signature can be checked with ERC-6492 even before the wallet is deployed. A wallet deployed in the `"empty"` form has no tx key, so a message signature does not become valid for it.
+
 ### Deploying with the initial master key
 
-The initial master key is part of the wallet address (`CREATE2(salt, encodedMasterKey, encodedTxKey)`), so derive the address from the builder's output and deploy with exactly the same bytes. The wallet's first op typically installs the operational master key and the passkey tx key with `updateKeys`, signed by the initial master key:
+The initial master key is part of the wallet address (`CREATE2(salt, encodedMasterKey, encodedTxKey)`), and so is the tx key, so derive the address from the builders' output and deploy with exactly the same bytes. The wallet's first op typically installs the operational master key and the passkey tx key with `updateKeys`, signed by the initial master key:
 
 ```typescript
 import {
   ZkapCreator,
+  encodeInitialTxKey,
   MASTER_OP_KEY_INDEX_LIST,
   createDummyZkSignature,
   createDummyCosignSignature,
@@ -485,7 +515,8 @@ const creator = new ZkapCreator({
   enUrl: CHAIN.rpcUrl,
   salt,
   encodedMasterKey: initialMasterKey,
-  encodedTxKey: '0x',
+  // Pick the form explicitly ('empty' or 'master'); it changes the address.
+  encodedTxKey: encodeInitialTxKey('master', initialMasterKey),
 });
 const address = await creator.deriveZkapAddress();
 
@@ -514,6 +545,7 @@ creator.setSignature([...MASTER_OP_KEY_INDEX_LIST], [zkSignature, cosignerSignat
 - `setUpdateKeysCallData`, `setUpdateMasterKeyCallData` and `setUpdateTxKeyCallData` set the signer key types to `[keyZkOAuthRS256, keyAddress]` (`MASTER_OP_SIGNER_KEY_TYPES`) unless you pass a second argument. For a wallet whose master key is still a zk key alone, pass `[PrimitiveAccountKeyTypes.keyZkOAuthRS256]`. The key types decide the `verificationGasLimit` that `autoFillUserOp()` computes.
 - Before `autoFillUserOp()`, install a dummy with the real signature's shape, as above. Its bytes equal `createDummyMasterOpSignature(n)` — `n` is 1 for the initial key, 3 for the operational key. The proof count in the dummy picks the zk verification budget, and its length is what `applyBundlerPreVerificationGas()` calibrates against.
 - `updateKeys` callGasLimit: with initCode (wallet not deployed yet) `ZkapBuilder.UPDATE_KEYS_CALL_GAS + GAS_BUFFER` = 1,825,000; on a deployed wallet the node's estimate × 1.2 + 25,000. `updateMasterKey` on a deployed wallet gets the same estimate × 1.2 + 25,000. Under-declaring reverts the execution on-chain and the op is still charged.
+- The undeployed-wallet constant is the same for both [initial tx key forms](#initial-tx-key-forms). On a local test chain the smallest callGasLimit with which that `updateKeys` succeeded was 1,202,822 for a wallet deployed without a tx key and 1,230,744 for one deployed with a copy of its initial master key; 1,800,000 is about 1.50x and 1.46x of those. The `"master"` form's larger initCode raises the factory estimate inside `verificationGasLimit` and the `preVerificationGas`, both of which `autoFillUserOp()` and `applyBundlerPreVerificationGas()` compute from the op itself.
 
 ### Classifying a wallet's master key
 
@@ -533,9 +565,16 @@ const { kind, reasons, state } = await reader.classifyMasterKey(WALLET_ADDRESS, 
 | `kind` | Meaning |
 |---|---|
 | `"undeployed"` | No code at the address yet. |
-| `"initial"` | The initial master key with the expected contracts and the initial cosigner (`cosigner`, or `cosigner.initial`), and no tx key — onboarding has not run. |
+| `"initial"` | The initial master key with the expected contracts and the initial cosigner (`cosigner`, or `cosigner.initial`), and the tx key it was deployed with: none, or a copy of that initial master key — onboarding has not run. `initialTxKey` tells which (`"empty"` or `"master"`). |
 | `"operational"` | The operational master key with the expected contracts and an operational cosigner (`cosigner`, or one of `cosigner.operational`). Tx keys are not looked at. |
 | `"other"` | Anything else, including a truncated read. `reasons` lists every failed condition with its expected and actual value. |
+
+`initialTxKey` is present only when `kind` is `"initial"`; other results have no such property. Notes on the `"initial"` kind:
+
+- **`"initial"` does not mean "nothing can run yet".** An `initialTxKey: "master"` wallet has a live tx key, so calls signed with that tx key (zk key + cosigner) can pass. This package's tests do not confirm that with a real zk proof.
+- A `"master"` wallet is recognized only when the reader's `maxTxKeys` is at least 2 (the default is 5). With 1, the tx key read is truncated and the wallet classifies as `"other"`, with the truncated read among the `reasons`.
+- **Versions before 0.3.3 classify a `"master"`-form wallet as `"other"`.**
+- `getPasskeys` returns no passkeys for such a wallet: its two tx keys are a zk key and an address key, not passkeys.
 
 If `operational` contains `initial`, the expectation cannot tell a deployment cosigner from an operating one. Such an expectation classifies every state as `"other"` — an undeployed account included — with a single `cosigner expectation: …` reason; it is reported rather than thrown, and reconstruction refuses it. A malformed split form (a non-address `initial`, an `operational` that is not a non-empty list of addresses) matches nothing, so a deployed wallet reads as `"other"`.
 
@@ -645,6 +684,231 @@ The SDK's own builders take the vector's records as they are, e.g. `buildOperati
 - `outputs.onchainGetAnchor` — the verifier's `getAnchor()` return for the operational zk key (the anchor, then its on-chain hash). `outputs.walletAddress` — `calcAccountAddress(salt, initialMaster, 0x)` on that deployment. `outputs.signatureLength` — 1120 and 1760.
 - The cosigner and passkeys are fixed, publicly known test keys. Never use them outside tests.
 
+Two more fixtures cover the [initial tx key forms](#initial-tx-key-forms), [account message signatures](#account-message-signatures-erc-1271--erc-6492) and the [EIP-4361 parser](#eip-4361-messages-sign-in-with-ethereum). Load them the same way:
+
+```javascript
+const assert = require('node:assert');
+const forms = require('@baerae/zkap-aa/fixtures/birth-txkey-6492-vectors.json');
+const siwe = require('@baerae/zkap-aa/fixtures/siwe-message-vectors.json');
+
+const { salt, contracts } = forms.inputs;
+const M = forms.outputs.encodedMasterKey;
+for (const form of ['empty', 'master']) {
+  const out = forms.outputs.forms[form];
+  assert.equal(myEncodeCreateAccount(salt, M, out.encodedTxKey), out.createAccountCalldata);
+  assert.equal(myInitCode(contracts.factory, out.createAccountCalldata), out.initCode);
+}
+// The messages are signed by the "master"-form account; inputs.messages[i] matches outputs.messages[i].
+for (const [i, m] of forms.outputs.messages.entries()) {
+  const { hash, digest } = myMessageDigest(forms.inputs.chainId, forms.outputs.forms.master.address, forms.inputs.messages[i].text);
+  assert.equal(hash, m.hash);
+  assert.equal(digest, m.digest);
+}
+```
+
+`birth-txkey-6492-vectors.json`:
+
+- `inputs` — `chainId`, `salt`, `contracts` (addresses of a local test deployment, inputs to the encoding), the initial master key's parts and `messages` (`id`, `text`).
+- `outputs.encodedMasterKey` — the initial master key `M`. `outputs.forms.empty` / `.master` — per form, `encodedTxKey` (`"0x"` or `M`), `createAccountCalldata`, `initCode`, `initCodeBytes` (984 / 1,784) and the counterfactual `address`.
+- `outputs.birthState` — the master and tx key state read right after deploying the `"master"` form, and the empty form's tx key count and threshold.
+- `outputs.validator` — keccak256 and byte length of the validator bytecode, and the 32-byte ERC-6492 magic suffix.
+- `outputs.messages[]` — per message, for the `"master"`-form account: `hash`, `digest`, `zkSignature`, `cosignSignature`, `accountSignature` (and its byte length), `erc6492Signature`, `validatorCallData` and `validatorResult`.
+- The values were made with fixed, publicly known test keys. The zk part of every signature is a stand-in accepted only by a test double of the Groth16 verifier — not a real proof. `validatorResult` is the result on that test chain and does not reproduce on a real chain. Compare encodings only.
+
+`siwe-message-vectors.json`:
+
+- `policies` — named `SiweMessagePolicy` objects.
+- `accept[]` — `parseSiweMessage(message)` equals `fields`, and `checkSiweMessage(fields, policies[policy], new Date(now))` equals `validity`.
+- `rejectParse[]` — `parseSiweMessage(message)` throws with `reason` (stage `"syntax"`).
+- `rejectCheck[]` — `message` parses; `checkSiweMessage(parsed, policies[policy], new Date(now))` throws with `reason` (stage `"policy"`). Some vectors carry two violations and pin the check order.
+
+## Account message signatures (ERC-1271 / ERC-6492)
+
+A ZKAP account can sign an arbitrary message with the same two keys that sign master ops: the zk key and the cosigner. The functions here are pure — no network calls except the one `eth_call` you hand to `verifyErc6492Signature`.
+
+```typescript
+import { ethers } from 'ethers';
+import {
+  accountMessageDigest,
+  checkCosignedSignature,
+  encodeCreateAccountCalldata,
+  encodeErc6492Signature,
+  encodeInitialTxKey,
+  verifyErc6492Signature,
+  MASTER_OP_KEY_INDEX_LIST,
+} from '@baerae/zkap-aa';
+
+const { hash, digest } = accountMessageDigest({ chainId: CHAIN.chainId, account: WALLET_ADDRESS, message });
+
+// Both keys sign `digest`.
+const [zkSignature] = await zkSigner.signUserOpHash(digest);  // ZkOidcSigner, proof bound to digest
+const cosignerSignature = await requestCosignature(digest);   // your cosigner: 65-byte ECDSA over the raw 32 bytes
+
+// The account signature has the same encoding as ZkapBuilder.setSignature.
+const signature = ethers.AbiCoder.defaultAbiCoder().encode(
+  ['uint8[]', 'bytes[]'],
+  [[...MASTER_OP_KEY_INDEX_LIST], [zkSignature, cosignerSignature]],
+);
+
+// Shape and binding check before you hand the signature out (does not verify the proof).
+checkCosignedSignature({ signature, signedHash: digest, cosigner: COSIGNER, proofCount: 1 });
+
+// Wrap for a wallet that is not deployed yet: the factory calldata that deploys it.
+const factoryCalldata = encodeCreateAccountCalldata({
+  salt,
+  encodedMasterKey: initialMasterKey,
+  encodedTxKey: encodeInitialTxKey('master', initialMasterKey),
+});
+const wrapped = encodeErc6492Signature({ factory: CHAIN.zkapFactory, factoryCalldata, signature });
+
+// Verify with the deployless ERC-6492 validator. Verifiers receive `hash`, not `digest`.
+const provider = new ethers.JsonRpcProvider(CHAIN.rpcUrl);
+const result = await verifyErc6492Signature(
+  (tx) => provider.call(tx),
+  { signer: WALLET_ADDRESS, hash, signature: wrapped },
+);
+if (!result.valid) { /* result.reason: 'rejected' | 'reverted' */ }
+```
+
+**`hash` and `digest`.** `accountMessageDigest` returns both:
+
+- `hash` is the EIP-191 hash of the message (`"\x19Ethereum Signed Message:\n" ‖ UTF-8 length ‖ message`). It is what a verifier receives: ERC-1271 `isValidSignature`, `encodeErc6492ValidatorCall`, `verifyErc6492Signature`.
+- `digest` is what the account's keys sign: `keccak256(0x1901 ‖ domainSeparator ‖ keccak256(abi.encode(PERSONAL_SIGN_TYPEHASH, hash)))`. The domain has exactly two fields, `(chainId, verifyingContract)` — it is **not** the ERC-7739 domain.
+- A message signature and a UserOperation signature are not interchangeable: they sign different hashes. `ZkOidcSigner.signUserOpHash` signs any 32-byte hash, so it serves both, but one signature never serves both.
+- It throws `AaOperationError` for a `chainId` that is not a positive integer (`INPUT_OUT_OF_RANGE`), an `account` that is not a non-zero address (`INPUT_INVALID_ADDRESS`), or a `message` that is not a string or holds an unpaired surrogate (`INPUT_INVALID_FORMAT`).
+
+**What `checkCosignedSignature` checks** — `signedHash` is `digest` here (the `userOpHash` for an op), never `hash`:
+
+1. The length is `MASTER_OP_SIGNATURE_LENGTH` for `proofCount` (1,120 bytes with one proof, 1,760 with three).
+2. The signature is the canonical `abi.encode(uint8[], bytes[])` (`decodeAccountSignature`) and the key indices are exactly `[0, 1]`. The account also accepts `[1, 0]`; this function does not.
+3. The zk signature decodes as `(uint256[6], uint256[], uint256[], uint256[8][])`, is its canonical encoding, has `proofCount` entries in each list, and `sharedInputs[3]` equals `signedHash` mod the BN254 scalar field.
+4. The cosigner signature is exactly 65 bytes, `v` is 27 or 28, `s` is in the lower half of the curve order, and it recovers to `cosigner` (case-insensitive).
+
+**It does not verify the zk proof itself.** Passing it does not mean the chain will accept the signature. It returns `{ zkSignature, cosignerSignature }` and throws `AaOperationError` on the first failed check.
+
+**`encodeErc6492Signature`** builds `abi.encode(factory, factoryCalldata, signature) ‖ ERC6492_MAGIC_SUFFIX`. It does not read `factoryCalldata`: it must be the `encodeCreateAccountCalldata` result for the same salt, master key and tx key that derived the address, or the validator deploys a different account (or none). An empty signature (`"0x"`) and a signature that already ends with the suffix are rejected. Address arguments of these functions (`account`, `cosigner`, `factory`, `signer`) must be `0x` + 40 hex, with a valid EIP-55 checksum when mixed-case.
+
+**`verifyErc6492Signature(call, params, options?)`** sends `encodeErc6492ValidatorCall(params)` through `call` — an `eth_call` without a `to` address — and reads the outcome:
+
+| Outcome of `call` | Result |
+|---|---|
+| Returns `0x01` | `{ valid: true }` |
+| Returns `0x00` | `{ valid: false, reason: 'rejected' }` — the account answered "invalid" |
+| Throws, with revert data (`"0x"` included) | `{ valid: false, reason: 'reverted', revertData }` |
+| Returns anything else | Throws `AaFetchError` (`RESPONSE_SHAPE`, the value in `rawResponse`) |
+| Throws, without revert data | Throws `AaFetchError` (`TRANSPORT`, the original error in `cause`) |
+
+- A revert is reported as invalid, not thrown: the account's zk key reverts on a mismatched signature instead of answering "invalid".
+- `revertData === "0x"` has two meanings this function cannot tell apart: the contract reverted without data (for example, the account's tx key has changed since deployment, or the wrapping carries calldata of another shape), or an inner call ran out of gas.
+- By default a revert is an ethers call exception whose `data` is hex. A node that answers a revert without data with no `data` field at all — and a top-level out-of-gas — therefore throws `AaFetchError` (`TRANSPORT`). Transports other than ethers pass `options.revertDataOf(err)`: return the revert data as hex (`"0x"` for an empty revert) when `err` is a contract revert, `null` or `undefined` otherwise.
+- `decodeErc6492ValidatorResult(returnData)` interprets a return value alone, for callers that send the call themselves.
+
+> **Gas.** When a signature ends with the ERC-6492 suffix, this validator calls the factory even if the address already has code. If the account is already deployed, that factory call uses up almost all the gas it is given, and the account's `isValidSignature` is left with about 3% of it. **Do not set a small gas limit on this `eth_call`.** On a local test chain (zk verification stubbed, so these are lower bounds), the smallest gas that returned valid was 1,190,993 for an undeployed account and 2,457,632 for an already-deployed one. `verifyErc6492Signature` sets no `gas` itself.
+
+`ERC6492_VALIDATOR_BYTECODE` (1,684 bytes) is the deployless validator from viem 2.47.10 (MIT), pinned as a literal; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+**What has been checked.** This package's encodings (digest, account signature, ERC-6492 wrapping, validator call data) match, byte for byte, vectors recorded on a local test chain. On that chain the Groth16 pairing check was a test double. Whether a signature carrying a real zk proof passes is not covered by this package's tests.
+
+## EIP-4361 messages (Sign-In with Ethereum)
+
+`parseSiweMessage` parses an EIP-4361 message strictly; `checkSiweMessage` checks the parsed fields against your policy. The package ships no allowed domains, statements or URIs — they come from your policy.
+
+```typescript
+import { parseSiweMessage, checkSiweMessage, isSiweMessageError, type SiweMessagePolicy } from '@baerae/zkap-aa';
+
+const policy: SiweMessagePolicy = {
+  maxLength: 1024,
+  domains: ['wallet.example.com'],
+  address: WALLET_ADDRESS,               // compared exactly, case included
+  statement: 'Sign in to {domain} as {address} on chain {chainId}.',
+  uri: 'https://{domain}/login',
+  chainId: CHAIN.chainId,
+  expirationTime: 'required',
+  maxLifetimeSeconds: 300,
+  clockToleranceSeconds: 30,
+};
+
+try {
+  const fields = parseSiweMessage(text);
+  const { issuedAtMs, expiresAtMs, notBeforeMs } = checkSiweMessage(fields, policy, new Date());
+} catch (err) {
+  if (isSiweMessageError(err)) {
+    console.log(err.stage, err.reason); // e.g. 'policy', 'SIWE_EXPIRED'
+  } else {
+    throw err; // an invalid policy or `now` — a bug, not a rejected message
+  }
+}
+```
+
+**Parser profile.** The parser reads every line in order and accepts only what the EIP-4361 grammar allows, with a narrower profile:
+
+- Printable ASCII (`0x20`–`0x7E`) and LF only — no CR, tab or non-ASCII. No trailing LF.
+- No scheme prefix before the domain (the grammar allows one; this parser rejects it). The domain is an RFC 3986 authority with a non-empty host.
+- The address is `0x` + 40 hex. A mixed-case address must carry a valid EIP-55 checksum; all-lowercase and all-uppercase are accepted.
+- Field order and repetition follow the grammar: a missing, reordered, repeated or unknown field, or a leftover line, is rejected. Version, Chain ID and Nonce are grammar checks, so the parser rejects them.
+- Times are RFC 3339 (`T` and `Z` uppercase), checked against the calendar; second 60 is rejected, and digits below a millisecond are truncated.
+- Every value is the string exactly as written (Chain ID keeps leading zeros), and the result serializes back to exactly the input. An optional field the message does not have is absent (no key). A message with no statement has no `statement`; a message with an empty statement line has `statement: ""`.
+
+**Policy.** Every field is required; there are no defaults.
+
+| Field | Meaning |
+|---|---|
+| `maxLength` | Maximum message length in characters (= bytes, the message is ASCII). Integer ≥ 1. |
+| `domains` | Allowed domains, compared exactly (case, port and userinfo included). At least one, each non-empty. |
+| `address` | The expected address, compared exactly (case included). `0x` + 40 hex. |
+| `statement` | Statement template, or `null` when the message must have no statement. |
+| `uri` | URI template. Non-empty. |
+| `chainId` | Expected chain id: a decimal string without leading zeros, a safe integer ≥ 0, or a bigint ≥ 0. |
+| `expirationTime` | `'required'` or `'absent'`: whether the message must carry an Expiration Time. |
+| `maxLifetimeSeconds` | Maximum Expiration Time − Issued At, and the lifetime given to a message without an Expiration Time. Finite, > 0. |
+| `clockToleranceSeconds` | Clock skew allowed when judging Issued At and Not Before against `now` — not expiry. Finite, ≥ 0. |
+
+- `statement` and `uri` are templates: `{address}`, `{domain}` and `{chainId}` are replaced with the message's own values as written, then compared exactly. Any other `{` or `}` makes the policy invalid.
+- A Request ID or Resources field is always rejected; there is no switch for it.
+- `now` is a `Date`. The tolerance applies only to the future-side checks (Issued At, Not Before); a message is expired at its expiry time exactly.
+- The fields are serialized and parsed again first, so a hand-built object cannot skip the grammar.
+- Checks run in a fixed order and the first failure is reported: length, domain, address, statement, URI, chain id, no Request ID, no Resources, Expiration Time presence, lifetime, Not Before range, Issued At not in the future, Not Before reached, not expired.
+- It returns `{ issuedAtMs, expiresAtMs, notBeforeMs? }` in UTC unix milliseconds. `expiresAtMs` is the Expiration Time, or Issued At + `maxLifetimeSeconds` without one; `notBeforeMs` is present only with a Not Before.
+
+**Errors.** A rejected message throws `SiweMessageError` (an `AaOperationError`) with `reason` and `stage`: `stage: 'syntax'` (code `INPUT_INVALID_FORMAT`) from the parser, `stage: 'policy'` (code `INPUT_INVALID`) from the check. `checkSiweMessage` also throws `stage: 'syntax'` when `fields` is not a `parseSiweMessage` result: any syntax reason from parsing the serialized fields again, and `SIWE_LAYOUT` when the object is malformed or does not round-trip. Tell it apart with `isSiweMessageError(err)`, which looks at `reason` and `stage` — not `instanceof` or `name`, which break when the CommonJS and ES module copies of the package are loaded together or a bundler renames classes. An invalid policy or `now` is not a `SiweMessageError`: it throws a plain `AaOperationError` with `CONFIG_REQUIRED_FIELD_MISSING` / `CONFIG_UNSUPPORTED` (policy) or `INPUT_OUT_OF_RANGE` (`now`). `SiweMessageRejection` holds every reason:
+
+| Stage | `reason` | When |
+|---|---|---|
+| syntax | `SIWE_NOT_A_STRING` | The input is not a string. |
+| syntax | `SIWE_CHARSET` | A character outside printable ASCII and LF. |
+| syntax | `SIWE_TRAILING_NEWLINE` | The message ends with LF. |
+| syntax | `SIWE_HEADER` | The first line does not end with ` wants you to sign in with your Ethereum account:`. |
+| syntax | `SIWE_SCHEME_NOT_ALLOWED` | The domain has a scheme prefix (`://`). |
+| syntax | `SIWE_DOMAIN` | The domain is not an authority with a host. |
+| syntax | `SIWE_ADDRESS` | The address line is missing or not an address (or has a bad checksum). |
+| syntax | `SIWE_LAYOUT` | The blank lines around the statement do not fit the grammar. |
+| syntax | `SIWE_STATEMENT` | The statement has a character the grammar does not allow. |
+| syntax | `SIWE_FIELD_ORDER` | A field is missing, out of order, repeated or unknown, or a line is left over. |
+| syntax | `SIWE_URI` | Bad URI. |
+| syntax | `SIWE_VERSION` | Version is not `1`. |
+| syntax | `SIWE_CHAIN_ID` | Bad Chain ID. |
+| syntax | `SIWE_NONCE` | Bad Nonce (8 or more letters and digits). |
+| syntax | `SIWE_ISSUED_AT` | Bad Issued At. |
+| syntax | `SIWE_EXPIRATION_TIME` | Bad Expiration Time. |
+| syntax | `SIWE_NOT_BEFORE` | Bad Not Before. |
+| syntax | `SIWE_REQUEST_ID` | Bad Request ID. |
+| syntax | `SIWE_RESOURCES` | Bad Resources entry. |
+| policy | `SIWE_TOO_LONG` | Longer than `maxLength`. |
+| policy | `SIWE_DOMAIN_NOT_ALLOWED` | The domain is not in `domains`. |
+| policy | `SIWE_ADDRESS_MISMATCH` | The address differs from `address`. |
+| policy | `SIWE_STATEMENT_MISMATCH` | The statement differs from the template (or is present / absent against it). |
+| policy | `SIWE_URI_MISMATCH` | The URI differs from the template. |
+| policy | `SIWE_CHAIN_ID_MISMATCH` | The Chain ID differs from `chainId`. |
+| policy | `SIWE_REQUEST_ID_NOT_ALLOWED` | The message has a Request ID. |
+| policy | `SIWE_RESOURCES_NOT_ALLOWED` | The message has Resources. |
+| policy | `SIWE_EXPIRATION_TIME_REQUIRED` | `expirationTime: 'required'` and the message has none. |
+| policy | `SIWE_EXPIRATION_TIME_NOT_ALLOWED` | `expirationTime: 'absent'` and the message has one. |
+| policy | `SIWE_LIFETIME` | Expiration Time − Issued At is not in `(0, maxLifetimeSeconds]`. |
+| policy | `SIWE_NOT_BEFORE_RANGE` | Not Before is not in `[Issued At, expiry)`. |
+| policy | `SIWE_ISSUED_IN_FUTURE` | Issued At > `now` + tolerance. |
+| policy | `SIWE_NOT_YET_VALID` | Not Before > `now` + tolerance. |
+| policy | `SIWE_EXPIRED` | `now` ≥ expiry (no tolerance). |
+
 ## Bundler Providers
 
 ```typescript
@@ -676,3 +940,5 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 ## License
 
 [ISC](LICENSE) — © 2026 baerae-zkap
+
+Third-party material included in this package, and its license notices, is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

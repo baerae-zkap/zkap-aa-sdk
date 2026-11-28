@@ -43,8 +43,10 @@ lib/
 ├── config/           # ZkapProviderConfig
 ├── helper/           # TxKeyHelper
 ├── master/           # Cosigned master key: layouts, builders, parsers, on-chain classification
+├── message/          # Account message digest, cosigned signature check, ERC-6492 wrapping and validator
 ├── reader/           # AccountReader, passkeys (classification), transport (Multicall3), types
 ├── signers/          # PasskeySigner, ZkOidcSigner, AddressKeySigner
+├── siwe/             # EIP-4361 (Sign-In with Ethereum) parser and policy check
 ├── types/            # TypeScript types and ABI JSON
 └── utils/            # crypto, signature, base64url, webauthnKey, salt, ...
 ```

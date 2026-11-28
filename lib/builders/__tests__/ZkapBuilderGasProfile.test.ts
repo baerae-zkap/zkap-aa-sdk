@@ -18,6 +18,8 @@ import { ZkapAccountABI } from "../../types/abi";
 import { PrimitiveAccountKeyTypes } from "../../types/AccountKey";
 import { MASTER_OP_SIGNATURE_LENGTH } from "../../master/constants";
 import { loadVectors } from "../../master/__tests__/fixtures/vectors";
+import { loadInitialTxKeyVectors } from "../../__tests__/helpers/initialTxKeyVectors";
+import { encodeInitialTxKey, type InitialTxKey } from "../../master/initialTxKey";
 
 const ENTRY_POINT = "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108";
 const SENDER = "0x" + "11".repeat(20);
@@ -455,6 +457,144 @@ describe("ZkapBuilder gas profile (real ABI coding)", () => {
       const builder = newBuilder();
 
       await expect(builder.autoFillUserOp()).rejects.toThrow("Wallet not deployed and no initCode provided");
+    });
+  });
+
+  describe("deployment op for each initial tx key form (empty, copy of the initial master key)", () => {
+    // Gas values below are from an on-chain measurement on a local test chain.
+    // factory.createAccount eth_estimateGas for an undeployed wallet:
+    const MEASURED_CREATE_ACCOUNT_ESTIMATE: Record<InitialTxKey, bigint> = {
+      empty: 628_597n,
+      master: 1_080_491n,
+    };
+    // Smallest callGasLimit with which updateKeys, sent together with initCode, succeeded:
+    const MEASURED_MIN_UPDATE_KEYS_CALL_GAS: Record<InitialTxKey, bigint> = {
+      empty: 1_202_822n,
+      master: 1_230_744n,
+    };
+
+    const txVectors = loadInitialTxKeyVectors();
+    const masterVectors = loadVectors();
+    const M = txVectors.outputs.encodedMasterKey;
+    const factory = txVectors.inputs.contracts.factory;
+
+    const buildDeploymentOp = async (
+      form: InitialTxKey
+    ): Promise<{ builder: ZkapBuilder; estimateSpy: jest.SpyInstance }> => {
+      jest.spyOn(ethers.JsonRpcProvider.prototype, "getCode").mockResolvedValue("0x");
+      const estimateSpy = jest
+        .spyOn(ethers.JsonRpcProvider.prototype, "estimateGas")
+        .mockResolvedValue(MEASURED_CREATE_ACCOUNT_ESTIMATE[form]);
+      const builder = new ZkapBuilder(accountInfo);
+      builder.setSender(txVectors.outputs.forms[form].address);
+      builder.setNonce("0x0");
+      builder.setInitCode(factory, txVectors.inputs.salt, {
+        encodedMasterKey: M,
+        encodedTxKey: encodeInitialTxKey(form, M),
+      });
+      builder.setUpdateKeysCallData({
+        encodedMasterKey: masterVectors.outputs.operationalMaster,
+        encodedTxKey: masterVectors.outputs.txKey,
+      });
+      builder.setSignature([0, 1], [createDummyZkSignature(1), createDummyCosignSignature()]);
+      await builder.autoFillUserOp();
+      return { builder, estimateSpy };
+    };
+
+    it.each([
+      ["empty" as const, 984],
+      ["master" as const, 1784],
+    ])("%s form: initCode equals the vector and is %i bytes", async (form, bytes) => {
+      const { builder } = await buildDeploymentOp(form);
+      const initCode = builder.getUserOp().initCode;
+
+      expect(initCode).toBe(txVectors.outputs.forms[form].initCode);
+      expect(ethers.dataLength(initCode)).toBe(bytes);
+      expect(txVectors.outputs.forms[form].initCodeBytes).toBe(bytes);
+    });
+
+    it.each(["empty" as const, "master" as const])(
+      "%s form: estimates createAccount once, from the EntryPoint against the factory",
+      async (form) => {
+        const { estimateSpy } = await buildDeploymentOp(form);
+
+        expect(estimateSpy).toHaveBeenCalledTimes(1);
+        expect(estimateSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: txVectors.outputs.forms[form].createAccountCalldata,
+            from: ENTRY_POINT,
+          })
+        );
+        const request = estimateSpy.mock.calls[0][0] as ethers.TransactionRequest;
+        expect(String(request.to).toLowerCase()).toBe(factory.toLowerCase());
+      }
+    );
+
+    it.each([
+      // (25,000 base + 628,597 createAccount + 400,000 single proof + 25,000 address key) * 120 / 100
+      ["empty" as const, 1_294_316n],
+      // (25,000 base + 1,080,491 createAccount + 400,000 single proof + 25,000 address key) * 120 / 100
+      ["master" as const, 1_836_589n],
+    ])("%s form: verificationGasLimit is %s", async (form, expected) => {
+      const { builder } = await buildDeploymentOp(form);
+
+      expect(BigInt(builder.getUserOp().verificationGasLimit)).toBe(expected);
+    });
+
+    it.each(["empty" as const, "master" as const])(
+      "%s form: callGasLimit is UPDATE_KEYS_CALL_GAS + 25,000 = 1,825,000",
+      async (form) => {
+        const { builder } = await buildDeploymentOp(form);
+
+        expect(BigInt(builder.getUserOp().callGasLimit)).toBe(1_825_000n);
+      }
+    );
+
+    it.each([
+      ["empty" as const, 149n],
+      ["master" as const, 146n],
+    ])("UPDATE_KEYS_CALL_GAS exceeds the measured minimum of the %s form (x100 / minimum = %s)", (form, percent) => {
+      const measuredMin = MEASURED_MIN_UPDATE_KEYS_CALL_GAS[form];
+
+      expect(ZkapBuilder.UPDATE_KEYS_CALL_GAS).toBe(1_800_000n);
+      expect(ZkapBuilder.UPDATE_KEYS_CALL_GAS).toBeGreaterThan(measuredMin);
+      expect((ZkapBuilder.UPDATE_KEYS_CALL_GAS * 100n) / measuredMin).toBe(percent);
+    });
+
+    it("the single-proof dummy signature is 1,120 bytes, as the vector's account signature (independent of the form)", () => {
+      const dummy = createDummyMasterOpSignature(1);
+
+      expect(ethers.dataLength(dummy)).toBe(1120);
+      expect(txVectors.outputs.messages[0].accountSignatureBytes).toBe(1120);
+    });
+
+    it("auto-filled preVerificationGas is larger for the master-copy form", async () => {
+      const { builder: empty } = await buildDeploymentOp("empty");
+      const { builder: master } = await buildDeploymentOp("master");
+
+      expect(BigInt(master.getUserOp().preVerificationGas)).toBeGreaterThan(
+        BigInt(empty.getUserOp().preVerificationGas)
+      );
+    });
+
+    it("bundler PVG floor: the master-copy form costs 5,216 more than the empty form", async () => {
+      const { builder: emptyBuilder } = await buildDeploymentOp("empty");
+      const { builder: masterBuilder } = await buildDeploymentOp("master");
+      // Same op except for initCode: align the sender.
+      const empty = { ...emptyBuilder.getUserOp() };
+      const master = { ...masterBuilder.getUserOp(), sender: empty.sender };
+
+      expect(ethers.dataLength(empty.callData)).toBe(2468);
+      expect(master.callData).toBe(empty.callData);
+      expect(master.signature).toBe(empty.signature);
+      expect(BigInt(master.callGasLimit)).toBe(1_825_000n);
+      // With a callGasLimit this large the regular calldata cost decides the floor; with a
+      // very small callGasLimit the EIP-7623 floor branch wins and the difference changes.
+      expect(calcAltoRequiredPvg(master) - calcAltoRequiredPvg(empty)).toBe(5216n);
+      expect(
+        calcAltoRequiredPvg(master, { supportsEip7623: false }) -
+          calcAltoRequiredPvg(empty, { supportsEip7623: false })
+      ).toBe(5216n);
     });
   });
 });
