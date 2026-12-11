@@ -227,7 +227,8 @@ signer.setProofData({
   // K entries each, one per proof
   jwtExpList,
   partialRhsList,
-  // K x 8 Groth16 proofs
+  // K x 16 words: each BLS12-381 Groth16 proof as the verifier takes it —
+  // A.x, A.y, B.x.c0, B.x.c1, B.y.c0, B.y.c1, C.x, C.y, every coordinate as (hi, lo)
   proofs,
 });
 
@@ -242,9 +243,12 @@ signer.destroy();
 
 `signUserOpHash` signs any 32-byte hash the proof is bound to — also the `digest` of an account message (see [Account message signatures](#account-message-signatures-erc-1271--erc-6492)). One signature does not serve both a UserOperation and a message: they sign different hashes.
 
-All values are decimal strings and are range-checked against the BN254 scalar
-field; a malformed proof throws `AaOperationError` with
-`SIGNER_PROOF_INVALID` rather than producing an unusable signature.
+`sharedInputs` are decimal strings; they, `jwtExpList` and `partialRhsList` are
+range-checked against the BLS12-381 scalar field. Proof words are decimal or
+`0x`-hex uint256 strings, and each (hi, lo) pair must be below the BLS12-381 base
+field order. A malformed proof throws `AaOperationError` (`SIGNER_PROOF_INVALID`,
+or `CRYPTO_FIELD_RANGE` for a value out of range) rather than producing an
+unusable signature.
 
 ## Batch transactions
 
@@ -460,7 +464,7 @@ const passkeyTxKey = buildPasskeyTxKey({ contracts, passkey });
 Each builder takes only the contract addresses its layout uses; extra fields in `contracts` are ignored. Input rules — a violation throws `AaOperationError` instead of encoding a key that cannot sign:
 
 - Addresses must be well-formed and non-zero.
-- Numbers (`hAudList`, anchor elements) are a `bigint`, a `0x`-prefixed hex string or a decimal string of digits only. JS numbers and hex without `0x` are rejected. Each must be below the BN254 scalar field size, and `hAudList` must be non-zero.
+- Numbers (`hAudList`, anchor elements) are a `bigint`, a `0x`-prefixed hex string or a decimal string of digits only. JS numbers and hex without `0x` are rejected. Each must be below the BLS12-381 scalar field size, and `hAudList` must be non-zero.
 - The anchor has exactly 1 element for the initial key and 4 for the operational key.
 - A passkey has exactly one public key form (`credentialPubkey`, or `x` and `y`) and `rpId`, `rpIdHash` or both — given both, `rpIdHash` must equal `sha256(rpId)`. `rpId` is a bare host name (`wallet.example.com`); a value with `/` or `:` — an origin — is rejected. `credentialId` and `origin` are non-empty. User verification is never required: `requireUV` is always encoded as `false`, and may be passed only as `false`.
 
@@ -535,7 +539,7 @@ creator.setSignature([...MASTER_OP_KEY_INDEX_LIST], [zkSignature, cosignerSignat
 
 ### Master op signatures
 
-- Key indices are `MASTER_OP_KEY_INDEX_LIST` (`[0, 1]`): the zk signature first, then the cosigner's 65-byte ECDSA signature over `userOpHash` (the format `AddressKeySigner` produces). The full signature is 1120 bytes with one proof (initial key) and 1760 bytes with three (operational key) — `MASTER_OP_SIGNATURE_LENGTH`.
+- Key indices are `MASTER_OP_KEY_INDEX_LIST` (`[0, 1]`): the zk signature first, then the cosigner's 65-byte ECDSA signature over `userOpHash` (the format `AddressKeySigner` produces). The full signature is 1376 bytes with one proof (initial key) and 2528 bytes with three (operational key) — `MASTER_OP_SIGNATURE_LENGTH`.
 - Put in only the signatures of the keys needed to reach the threshold. A well-formed signature from the wrong signer only fails to count, but a **malformed** one — an ECDSA signature of the wrong length, an undecodable or invalid proof — makes verification revert, and the whole op fails even when the other signatures would reach the threshold.
 - To sign the operational key with zk + passkey instead, use indices `[0, 2]` and pass `[PrimitiveAccountKeyTypes.keyZkOAuthRS256, PrimitiveAccountKeyTypes.keyWebAuthn]` as the setter's second argument. Keep the zk key first in both lists.
 - `setSignature` throws when the two lists differ in length or `keyIndexList` repeats an index.
@@ -681,7 +685,7 @@ The SDK's own builders take the vector's records as they are, e.g. `buildOperati
 
 - `inputs` — integers are decimal strings, bytes `0x` hex. `contracts` are addresses of the local test deployment: inputs to the encoding, not addresses of any live network.
 - `outputs.initialMaster`, `operationalMaster`, `txKey` — the encoded keys. `reconstructedMaster` and `newTxKey` are the operational key and tx key with `inputs.newPasskey`.
-- `outputs.onchainGetAnchor` — the verifier's `getAnchor()` return for the operational zk key (the anchor, then its on-chain hash). `outputs.walletAddress` — `calcAccountAddress(salt, initialMaster, 0x)` on that deployment. `outputs.signatureLength` — 1120 and 1760.
+- `outputs.onchainGetAnchor` — the verifier's `getAnchor()` return for the operational zk key (the anchor, then its on-chain hash). `outputs.walletAddress` — `calcAccountAddress(salt, initialMaster, 0x)` on that deployment. `outputs.signatureLength` — 1376 and 2528.
 - The cosigner and passkeys are fixed, publicly known test keys. Never use them outside tests.
 
 Two more fixtures cover the [initial tx key forms](#initial-tx-key-forms), [account message signatures](#account-message-signatures-erc-1271--erc-6492) and the [EIP-4361 parser](#eip-4361-messages-sign-in-with-ethereum). Load them the same way:
@@ -713,7 +717,7 @@ for (const [i, m] of forms.outputs.messages.entries()) {
 - `outputs.birthState` — the master and tx key state read right after deploying the `"master"` form, and the empty form's tx key count and threshold.
 - `outputs.validator` — keccak256 and byte length of the validator bytecode, and the 32-byte ERC-6492 magic suffix.
 - `outputs.messages[]` — per message, for the `"master"`-form account: `hash`, `digest`, `zkSignature`, `cosignSignature`, `accountSignature` (and its byte length), `erc6492Signature`, `validatorCallData` and `validatorResult`.
-- The values were made with fixed, publicly known test keys. The zk part of every signature is a stand-in accepted only by a test double of the Groth16 verifier — not a real proof. `validatorResult` is the result on that test chain and does not reproduce on a real chain. Compare encodings only.
+- The values were made with fixed, publicly known test keys. The zk part of every signature is a stand-in accepted only by a test double of the Groth16 verifier — not a real proof. `validatorResult` is the result on that test chain for the earlier `uint256[8]` proof encoding (the zk part was re-encoded for `uint256[16]` proofs afterwards) and does not reproduce on a real chain. The initial master key is not the one in `master-key-cosign-vectors.json`; only `salt` and `contracts` are shared. Compare encodings only.
 
 `siwe-message-vectors.json`:
 
@@ -779,9 +783,9 @@ if (!result.valid) { /* result.reason: 'rejected' | 'reverted' */ }
 
 **What `checkCosignedSignature` checks** — `signedHash` is `digest` here (the `userOpHash` for an op), never `hash`:
 
-1. The length is `MASTER_OP_SIGNATURE_LENGTH` for `proofCount` (1,120 bytes with one proof, 1,760 with three).
+1. The length is `MASTER_OP_SIGNATURE_LENGTH` for `proofCount` (1,376 bytes with one proof, 2,528 with three).
 2. The signature is the canonical `abi.encode(uint8[], bytes[])` (`decodeAccountSignature`) and the key indices are exactly `[0, 1]`. The account also accepts `[1, 0]`; this function does not.
-3. The zk signature decodes as `(uint256[6], uint256[], uint256[], uint256[8][])`, is its canonical encoding, has `proofCount` entries in each list, and `sharedInputs[3]` equals `signedHash` mod the BN254 scalar field.
+3. The zk signature decodes as `(uint256[6], uint256[], uint256[], uint256[16][])`, is its canonical encoding, has `proofCount` entries in each list, and `sharedInputs[3]` equals `signedHash` mod the BLS12-381 scalar field.
 4. The cosigner signature is exactly 65 bytes, `v` is 27 or 28, `s` is in the lower half of the curve order, and it recovers to `cosigner` (case-insensitive).
 
 **It does not verify the zk proof itself.** Passing it does not mean the chain will accept the signature. It returns `{ zkSignature, cosignerSignature }` and throws `AaOperationError` on the first failed check.

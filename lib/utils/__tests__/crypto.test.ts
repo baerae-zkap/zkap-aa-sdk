@@ -5,7 +5,7 @@
  * - formattingModulorN: formats bytes for ZK circuits
  * - calculateMaxClaimLen: calculates maximum claim length
  * - padStr: pads a string
- * - padAndStrToFieldsBN254: pads then converts to BN254 fields
+ * - padAndStrToFields: pads then converts to scalar field elements
  *
  * Default export (cryptoUtils):
  * - sha256BlockCompress: SHA256 partial update (block compression for ZK circuits)
@@ -21,7 +21,7 @@ import cryptoUtils, {
   formattingModulorN,
   calculateMaxClaimLen,
   padStr,
-  padAndStrToFieldsBN254,
+  padAndStrToFields,
 } from '../crypto';
 
 describe('crypto', () => {
@@ -66,8 +66,8 @@ describe('crypto', () => {
   });
 
   describe('calculateMaxClaimLen', () => {
-    it('should calculate max claim length for BN254 (default)', () => {
-      // BN254: MODULUS_BIT_SIZE = 254, LIMB_WIDTH = 31
+    it('should calculate max claim length for the BLS12-381 scalar field (default)', () => {
+      // BLS12-381: MODULUS_BIT_SIZE = 255, LIMB_WIDTH = 31
       // For input 50: ceil(50/31) * 31 = 2 * 31 = 62
       const result = calculateMaxClaimLen(50);
 
@@ -156,9 +156,9 @@ describe('crypto', () => {
     });
   });
 
-  describe('padAndStrToFieldsBN254', () => {
-    it('should pad and convert string to BN254 field elements', () => {
-      const result = padAndStrToFieldsBN254('test', 31, 0x00);
+  describe('padAndStrToFields', () => {
+    it('should pad and convert string to scalar field elements', () => {
+      const result = padAndStrToFields('test', 31, 0x00);
 
       expect(Array.isArray(result)).toBe(true);
       expect(result.length).toBe(1); // 31 bytes = 1 limb
@@ -167,15 +167,15 @@ describe('crypto', () => {
 
     it('should handle longer strings requiring multiple limbs', () => {
       const input = 'a'.repeat(50);
-      const result = padAndStrToFieldsBN254(input, 50, 0x00);
+      const result = padAndStrToFields(input, 50, 0x00);
 
       // 50 → maxClaimLen = 62 (2 limbs)
       expect(result.length).toBe(2);
     });
 
     it('should apply padding correctly', () => {
-      const result1 = padAndStrToFieldsBN254('abc', 31, 0x00);
-      const result2 = padAndStrToFieldsBN254('abc', 31, 0x20); // space padding
+      const result1 = padAndStrToFields('abc', 31, 0x00);
+      const result2 = padAndStrToFields('abc', 31, 0x20); // space padding
 
       // Different padding should produce different results
       expect(result1[0]).not.toBe(result2[0]);
@@ -430,22 +430,22 @@ describe('crypto', () => {
     });
   });
 
-  describe('padAndStrToFieldsBN254 edge cases', () => {
+  describe('padAndStrToFields edge cases', () => {
     it('should handle string that needs padding to fill exactly one limb', () => {
       // 'a' padded to 31 bytes (1 limb)
-      const result = padAndStrToFieldsBN254('a', 31, 0x00);
+      const result = padAndStrToFields('a', 31, 0x00);
       expect(result.length).toBe(1);
     });
 
     it('should handle string that needs padding across multiple limbs', () => {
       // String of 10 chars, padded to 62 (2 limbs)
-      const result = padAndStrToFieldsBN254('abcdefghij', 62, 0x00);
+      const result = padAndStrToFields('abcdefghij', 62, 0x00);
       expect(result.length).toBe(2);
     });
 
     it('should handle userMaxClaimLen smaller than string length', () => {
       // String is 10 chars, userMaxClaimLen is 5, but after padding it becomes 31
-      const result = padAndStrToFieldsBN254('abcdefghij', 5, 0x00);
+      const result = padAndStrToFields('abcdefghij', 5, 0x00);
       // calculateMaxClaimLen(5) = 31, string is 10 chars so no padding needed
       // but 10 is not multiple of 31, so it gets padded to 31
       expect(result.length).toBe(1);

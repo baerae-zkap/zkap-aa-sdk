@@ -1,7 +1,7 @@
 import { ethers } from "ethers";
 import { AccountKeyBuilder } from "../builders/AccountKeyBuilder";
 import { AaOperationError, AaOperationErrorCode, type ZkapAaOperationErrorCode } from "../errors";
-import { BN254_FR } from "../utils/crypto";
+import { SNARK_SCALAR_FIELD } from "../utils/crypto";
 import { encodeWebAuthnKeyInitData, rpIdHashOf } from "../utils/webauthnKey";
 import {
   INITIAL_MASTER_PROFILE,
@@ -20,9 +20,9 @@ export type UintInput = bigint | string;
 
 /** zk key values the caller computed (this package does not compute them). */
 export interface ZkKeyInput {
-  /** Hash of the allowed audience list. Non-zero, below the BN254 scalar field size. */
+  /** Hash of the allowed audience list. Non-zero, below the BLS12-381 scalar field size. */
   hAudList: UintInput;
-  /** Anchor elements, each below the BN254 scalar field size. Length is fixed per layout. */
+  /** Anchor elements, each below the BLS12-381 scalar field size. Length is fixed per layout. */
   anchor: readonly UintInput[];
 }
 
@@ -118,8 +118,8 @@ function toFieldElement(value: unknown, field: string, operation: string): bigin
       `${field}: expected a bigint, a 0x-prefixed hex string or a decimal string, got ${typeof value} "${String(value)}"`
     );
   }
-  if (parsed < 0n || parsed >= BN254_FR) {
-    fail(AaOperationErrorCode.CRYPTO_FIELD_RANGE, operation, `${field}: must be below the BN254 scalar field size`);
+  if (parsed < 0n || parsed >= SNARK_SCALAR_FIELD) {
+    fail(AaOperationErrorCode.CRYPTO_FIELD_RANGE, operation, `${field}: must be below the BLS12-381 scalar field size`);
   }
   return parsed;
 }

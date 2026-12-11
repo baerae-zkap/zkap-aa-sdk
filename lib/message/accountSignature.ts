@@ -1,12 +1,11 @@
 import { ethers } from "ethers";
 import { AaOperationError, AaOperationErrorCode, type ZkapAaOperationErrorCode } from "../errors";
-import { MASTER_OP_KEY_INDEX_LIST, MASTER_OP_SIGNATURE_LENGTH } from "../master/constants";
-import { BN254_FR } from "../utils/crypto";
+import { MASTER_OP_KEY_INDEX_LIST, MASTER_OP_SIGNATURE_LENGTH, ZK_SIGNATURE_TYPES } from "../master/constants";
+import { SNARK_SCALAR_FIELD } from "../utils/crypto";
 
 const DECODE_OPERATION = "decode_account_signature";
 const CHECK_OPERATION = "check_cosigned_signature";
 const ACCOUNT_SIGNATURE_TYPES = ["uint8[]", "bytes[]"];
-const ZK_SIGNATURE_TYPES = ["uint256[6]", "uint256[]", "uint256[]", "uint256[8][]"];
 /** secp256k1 `N / 2`: the largest `s` of a canonical (low-s) ECDSA signature. */
 const SECP256K1_HALF_N = BigInt("0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0");
 const ECDSA_SIGNATURE_LENGTH = 65;
@@ -34,7 +33,7 @@ export interface CheckCosignedSignatureParams {
 }
 
 export interface CosignedSignatureParts {
-  /** The zk key's signature, `abi.encode(uint256[6], uint256[], uint256[], uint256[8][])`. */
+  /** The zk key's signature, `abi.encode(uint256[6], uint256[], uint256[], uint256[16][])`. */
   zkSignature: string;
   /** The cosigner's 65-byte ECDSA signature (`r ‖ s ‖ v`). */
   cosignerSignature: string;
@@ -107,10 +106,10 @@ export function decodeAccountSignature(signature: string): DecodedAccountSignatu
  * 3. `signature` passes `decodeAccountSignature`.
  * 4. The key indices are exactly `MASTER_OP_KEY_INDEX_LIST` (`[0, 1]`) with two signatures.
  *    The account contract also accepts `[1, 0]`; this function does not.
- * 5. The zk signature decodes as `(uint256[6], uint256[], uint256[], uint256[8][])` and is
+ * 5. The zk signature decodes as `(uint256[6], uint256[], uint256[], uint256[16][])` and is
  *    its canonical encoding (encoding the decoded values again gives the same bytes), the
  *    last three lists each hold `proofCount` entries, and `sharedInputs[3]` equals
- *    `signedHash mod p` (BN254 scalar field).
+ *    `signedHash mod r` (BLS12-381 scalar field).
  * 6. The cosigner signature is exactly 65 bytes, its last byte (`v`) is 27 or 28, and its
  *    `s` is at most secp256k1 `N / 2`. These are checked here because `ethers.recoverAddress`
  *    accepts `v` of 0/1, 64-byte compact signatures, and checks high-S only by its top bit.
@@ -167,7 +166,7 @@ export function checkCosignedSignature(params: CheckCosignedSignatureParams): Co
   } catch (err) {
     throw checkError(
       AaOperationErrorCode.INPUT_INVALID_FORMAT,
-      "zk signature: does not decode as (uint256[6], uint256[], uint256[], uint256[8][])",
+      "zk signature: does not decode as (uint256[6], uint256[], uint256[], uint256[16][])",
       err
     );
   }
@@ -182,10 +181,10 @@ export function checkCosignedSignature(params: CheckCosignedSignatureParams): Co
       `zk signature: expected ${proofCount} proof(s), got list lengths [${listLengths.join(", ")}]`
     );
   }
-  if ((zk[0][3] as bigint) !== BigInt(signedHash) % BN254_FR) {
+  if ((zk[0][3] as bigint) !== BigInt(signedHash) % SNARK_SCALAR_FIELD) {
     throw checkError(
       AaOperationErrorCode.INPUT_INVALID,
-      "zk signature: sharedInputs[3] is not signedHash mod p (signed over another hash)"
+      "zk signature: sharedInputs[3] is not signedHash mod r (signed over another hash)"
     );
   }
 

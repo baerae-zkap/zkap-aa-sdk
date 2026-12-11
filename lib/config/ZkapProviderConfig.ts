@@ -1,19 +1,18 @@
 /**
  * ZkapProviderConfig — OAuth provider configuration for ZKAP wallet address derivation.
  *
- * Provides OAuth client IDs and Poseidon-hashed audience values (hAud) needed for
- * deterministic wallet address computation and ZK proof verification.
+ * Provides the OAuth client IDs (audiences) used for deterministic wallet address
+ * computation. Their Poseidon hashes depend on the circuit's field, so this config does
+ * not carry them: compute them with the ZKAP zk prover SDK.
  *
  * Usage:
  *   // Company product preset (default: 'embedded-zkap')
  *   const config = ZkapProviderConfig.fromPreset('embedded-zkap');
  *
  *   // Third-party custom config
- *   const config = ZkapProviderConfig.custom({ providers: { ... }, hAudLists: '0x...' });
+ *   const config = ZkapProviderConfig.custom({ providers: { ... } });
  *
  *   config.getClientId('GOOGLE');  // → OAuth client ID
- *   config.getHAud('GOOGLE');      // → Poseidon hash of client ID
- *   config.getHAudLists();         // → combined 3-of-3 hash
  */
 
 import { PRESETS } from "./presets";
@@ -25,16 +24,10 @@ export type SocialProvider = "GOOGLE" | "KAKAO" | "APPLE";
 export interface ProviderEntry {
   /** OAuth Client ID (public value, appears in authorization URLs) */
   clientId: string;
-  /** Poseidon hash of clientId — used by on-chain ZK verifier */
-  hAud: string;
 }
 
 export interface ZkapProviderConfigOptions {
   providers: Record<SocialProvider, ProviderEntry>;
-  /** Poseidon(hAud_google, hAud_kakao, hAud_apple) — 3-of-3 verifier */
-  hAudLists: string;
-  /** 1-of-1 verifier variant */
-  hAudLists1: string;
 }
 
 export class ZkapProviderConfig {
@@ -80,22 +73,7 @@ export class ZkapProviderConfig {
     return entry.clientId;
   }
 
-  /** Get the Poseidon-hashed audience value for a provider. */
-  getHAud(provider: SocialProvider): string {
-    return this.getProviderEntry(provider).hAud;
-  }
-
-  /** Get the combined 3-of-3 hAudLists hash. */
-  getHAudLists(): string {
-    return this.config.hAudLists;
-  }
-
-  /** Get the 1-of-1 hAudLists hash. */
-  getHAudLists1(): string {
-    return this.config.hAudLists1;
-  }
-
-  /** Get the full provider entry (clientId + hAud). */
+  /** Get the full provider entry. */
   getProviderEntry(provider: SocialProvider): ProviderEntry {
     const entry = this.config.providers[provider];
     if (!entry) {

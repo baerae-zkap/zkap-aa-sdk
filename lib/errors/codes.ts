@@ -124,7 +124,7 @@ export const AaOperationErrorCode = {
   ENCODE_PARSE_FAILED:           "ZKAP_AA_OP_ENCODE_PARSE_FAILED",      // callData parse / unsupported function
 
   // CRYPTO — low-level cryptographic validation
-  CRYPTO_FIELD_RANGE:            "ZKAP_AA_OP_CRYPTO_FIELD_RANGE",       // BN254 scalar field range
+  CRYPTO_FIELD_RANGE:            "ZKAP_AA_OP_CRYPTO_FIELD_RANGE",       // BLS12-381 scalar / base field range
   CRYPTO_INVALID_LENGTH:         "ZKAP_AA_OP_CRYPTO_INVALID_LENGTH",    // byte-length multiple, vk length
   CRYPTO_CLAIM_NOT_FOUND:        "ZKAP_AA_OP_CRYPTO_CLAIM_NOT_FOUND",   // JWT payload claim/offset not found
 

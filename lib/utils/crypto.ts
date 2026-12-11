@@ -2,9 +2,10 @@ import { ethers } from "ethers";
 
 import { AaOperationError, AaOperationErrorCode } from "../errors";
 
-export const BN254_FR =
-  21888242871839275222246405745257275088548364400416034343698204186575808495617n;
-const MODULUS_BIT_SIZE = 254;
+/** Order of the BLS12-381 scalar field (r): every public input of the zk circuit is below it. */
+export const SNARK_SCALAR_FIELD =
+  0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001n;
+const MODULUS_BIT_SIZE = 255;
 const LIMB_WIDTH = Math.floor((MODULUS_BIT_SIZE - 1) / 8); // = 31
 
 // NOTE: This is a custom SHA-256 block compression for ZK circuit intermediate state computation, not a general-purpose hash. Cannot be replaced by ethers.sha256.
@@ -383,7 +384,7 @@ export function formattingModulorN(n: string | Uint8Array): string[] {
 /**
  * TypeScript port of Rust's calculate_max_claim_len.
  * @param userMaxClaimLen Maximum claim length requested by the user
- * @param modulusBitSize   Modulus bit size of the field (default: BN254)
+ * @param modulusBitSize   Modulus bit size of the field (default: BLS12-381 scalar field)
  * @returns max_claim_len aligned to field limb units
  */
 export function calculateMaxClaimLen(
@@ -420,15 +421,15 @@ function beBytesToBigInt(bytes: Uint8Array): bigint {
   return x;
 }
 
-/** Equivalent to Rust's F::from_be_bytes_mod_order: splits into 31-byte chunks, reduces mod p */
-function strToFieldsBN254(s: string): bigint[] {
+/** Equivalent to Rust's F::from_be_bytes_mod_order: splits into 31-byte chunks, reduces mod r */
+function strToFields(s: string): bigint[] {
   const bytes = new TextEncoder().encode(s);
 
   /* istanbul ignore next */
   if (bytes.length % LIMB_WIDTH !== 0) {
     throw new AaOperationError({
       code: AaOperationErrorCode.CRYPTO_INVALID_LENGTH,
-      operation: "str_to_fields_b_n254",
+      operation: "str_to_fields",
       message: `Input length (${bytes.length}) must be a multiple of ${LIMB_WIDTH}.`,
     });
   }
@@ -436,13 +437,13 @@ function strToFieldsBN254(s: string): bigint[] {
   const out: bigint[] = [];
   for (let i = 0; i < bytes.length; i += LIMB_WIDTH) {
     const chunk = bytes.subarray(i, i + LIMB_WIDTH);
-    const n = beBytesToBigInt(chunk) % BN254_FR;
+    const n = beBytesToBigInt(chunk) % SNARK_SCALAR_FIELD;
     out.push(n);
   }
   return out;
 }
 
-export function padAndStrToFieldsBN254(
+export function padAndStrToFields(
   s: string,
   userMaxClaimLen: number,
   padChar: number
@@ -451,7 +452,7 @@ export function padAndStrToFieldsBN254(
 
   s = padStr(s, maxClaimLen, padChar);
 
-  return strToFieldsBN254(s);
+  return strToFields(s);
 }
 
 export default {
@@ -463,5 +464,5 @@ export default {
   userSpecificVkToStringArray,
   getSignedMessageHash,
   formattingModulorN,
-  padAndStrToFieldsBN254,
+  padAndStrToFields,
 };

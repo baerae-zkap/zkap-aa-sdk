@@ -11,7 +11,7 @@ import {
 import { decodeKeySet } from "../parsing";
 import { AccountKeyBuilder } from "../../builders/AccountKeyBuilder";
 import { AaOperationError, AaOperationErrorCode, type ZkapAaOperationErrorCode } from "../../errors";
-import { BN254_FR } from "../../utils/crypto";
+import { SNARK_SCALAR_FIELD } from "../../utils/crypto";
 import { toCosePublicKey } from "../../utils/webauthnKey";
 import { loadVectors } from "./fixtures/vectors";
 
@@ -104,16 +104,16 @@ describe("master key builders — input validation", () => {
     });
 
     it("accepts values up to field size - 1 and rejects the field size and above", () => {
-      const max = BN254_FR - 1n;
+      const max = SNARK_SCALAR_FIELD - 1n;
       expect(() => buildInitialMasterKey({ ...initialParams(), zk: { hAudList: max, anchor: [max] } })).not.toThrow();
       expect(() => buildInitialMasterKey({ ...initialParams(), zk: { hAudList: "1", anchor: [0n] } })).not.toThrow();
       expectCode(
-        () => buildInitialMasterKey({ ...initialParams(), zk: { hAudList: BN254_FR, anchor: ["1"] } }),
+        () => buildInitialMasterKey({ ...initialParams(), zk: { hAudList: SNARK_SCALAR_FIELD, anchor: ["1"] } }),
         AaOperationErrorCode.CRYPTO_FIELD_RANGE,
         /zk\.hAudList/
       );
       expectCode(
-        () => buildInitialMasterKey({ ...initialParams(), zk: { hAudList: "1", anchor: [BN254_FR.toString()] } }),
+        () => buildInitialMasterKey({ ...initialParams(), zk: { hAudList: "1", anchor: [SNARK_SCALAR_FIELD.toString()] } }),
         AaOperationErrorCode.CRYPTO_FIELD_RANGE,
         /zk\.anchor\[0\]/
       );

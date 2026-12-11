@@ -11,8 +11,8 @@ import { loadVectors } from "./fixtures/vectors";
 
 const { inputs, outputs } = loadVectors();
 
-/** BN254 scalar field size (independent literal, not the package constant). */
-const BN254_FIELD_SIZE = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
+/** BLS12-381 scalar field size (independent literal, not the package constant). */
+const FIELD_SIZE = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001n;
 
 const EXPECTED: MasterKeyExpectation = {
   contracts: {
@@ -204,7 +204,7 @@ describe("reconstructOperationalMasterKey errors", () => {
   });
 
   it.each([
-    ["an anchor element at the field size", (s: OnchainKeyState) => void (s.master.keys[0].zk!.anchorWithHash[1] = BN254_FIELD_SIZE)],
+    ["an anchor element at the field size", (s: OnchainKeyState) => void (s.master.keys[0].zk!.anchorWithHash[1] = FIELD_SIZE)],
     ["a zero hAudList", (s: OnchainKeyState) => void (s.master.keys[0].zk!.hAudList = 0n)],
   ])("classifies %s as operational, yet reconstruction fails in the builder", (_label, mutate) => {
     const state = operationalState();
