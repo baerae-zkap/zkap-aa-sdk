@@ -1,6 +1,6 @@
 /**
  * ZkOidcSigner over an account message digest: `signUserOpHash` takes any 32-byte hash
- * whose value mod p is the proof's sharedInputs[3].
+ * whose value mod r is the proof's sharedInputs[3].
  */
 import { ethers } from "ethers";
 import { ZkOidcSigner } from "../ZkOidcSigner";
@@ -8,7 +8,7 @@ import { AaOperationError, AaOperationErrorCode } from "../../errors";
 import { loadInitialTxKeyVectors } from "../../__tests__/helpers/initialTxKeyVectors";
 
 const vectors = loadInitialTxKeyVectors();
-const ZK_TYPES = ["uint256[6]", "uint256[]", "uint256[]", "uint256[8][]"];
+const ZK_TYPES = ["uint256[6]", "uint256[]", "uint256[]", "uint256[16][]"];
 
 function signerFor(zkSignature: string): ZkOidcSigner {
   const [shared, jwtExp, partialRhs, proofs] = ethers.AbiCoder.defaultAbiCoder().decode(ZK_TYPES, zkSignature);

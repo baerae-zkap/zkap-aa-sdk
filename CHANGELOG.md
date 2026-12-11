@@ -5,7 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-11
+
+Moves the zk signature to the BLS12-381 ZKAP circuit and verifier.
+
+**Why:** the ZKAP zk verifier contracts now check Groth16 proofs over
+BLS12-381. A zk signature in the old BN254 layout no longer verifies, so
+the signer, the dummy signatures, the signature checks and the fixtures move
+to the new verifier ABI together.
+
+### Changed
+
+- **BREAKING:** the scalar field is BLS12-381's r. `sharedInputs`,
+  `jwtExpList`, `partialRhsList`, master key `anchor` and `hAudList` are
+  range-checked against it, and `sharedInputs[3]` is the signed hash mod r.
+- **BREAKING:** `ZkOidcSigner.setProofData` takes each proof as the
+  verifier's 16 uint256 words (A.x, A.y, B.x.c0, B.x.c1, B.y.c0, B.y.c1,
+  C.x, C.y, every coordinate as hi, lo), as decimal or `0x`-hex strings.
+  Each (hi, lo) pair must be below the BLS12-381 base field order; words
+  are no longer checked against r. The zk signature is
+  `abi.encode(uint256[6], uint256[], uint256[], uint256[16][])`.
+- **BREAKING:** `MASTER_OP_SIGNATURE_LENGTH` is `{ singleProof: 1376,
+  threeProofs: 2528 }` (was 1120 / 1760); `createDummyZkSignature` and
+  `createDummyMasterOpSignature` emit 16-word proofs, and
+  `checkCosignedSignature` expects the new lengths and layout.
+- **BREAKING:** `ZkapProviderConfig` carries OAuth client IDs only. The
+  presets held BN254 Poseidon hashes that do not match the BLS12-381
+  circuit, so `ProviderEntry.hAud`, `ZkapProviderConfigOptions.hAudLists`
+  and `hAudLists1`, and `getHAud()`, `getHAudLists()` and `getHAudLists1()`
+  are removed. Compute `hAud` and `hAudList` with the ZKAP zk prover SDK.
+- **BREAKING:** `BN254_FR` is renamed `SNARK_SCALAR_FIELD` and
+  `padAndStrToFieldsBN254` is renamed `padAndStrToFields`.
+- `fixtures/master-key-cosign-vectors.json` was regenerated on a BLS12-381
+  deployment (new `hAudList`, anchors, keys, wallet address and signature
+  lengths).
+- `fixtures/birth-txkey-6492-vectors.json`: the zk part of every message
+  (`hSignUserOp`, `zkSignature`, `accountSignature`, `erc6492Signature`,
+  `validatorCallData`) was re-encoded for 16-word proofs. Its initial master
+  key is no longer the one in `master-key-cosign-vectors.json`.
+
+### Unchanged
+
+- Every gas constant, including the zk validation budgets (900,000 /
+  400,000), and the contract ABIs (the BLS12-381 verifier and directory
+  keep the same interface).
 
 ## [0.3.3] - 2026-11-28
 

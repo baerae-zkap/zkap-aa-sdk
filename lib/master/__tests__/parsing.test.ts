@@ -314,7 +314,7 @@ describe("master key parsers", () => {
     });
 
     it("propagates the builder error for an anchor element at the field size", () => {
-      const fr = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
+      const fr = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001n;
       const blob = operationalBlob({ zk: zkInitData(6n, 3n, 1n, [fr, 1n, 1n, 1n]) });
       expectCode(() => parseOperationalMasterKey(blob), AaOperationErrorCode.CRYPTO_FIELD_RANGE);
     });

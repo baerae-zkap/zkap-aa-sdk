@@ -121,22 +121,19 @@ describe("initial tx key vectors", () => {
   describe("consistency with the master-key vectors", () => {
     const masterKeyVectors = loadVectors();
 
-    it("uses the same initial master key, salt and contracts", () => {
-      expect(M).toBe(masterKeyVectors.outputs.initialMaster);
+    // The master-key vectors were regenerated on a BLS12-381 deployment with another hAudList
+    // (see the fixture notes), so the initial master key and wallet address are no longer shared.
+    it("uses the same salt and contracts", () => {
       expect(inputs.salt).toBe(masterKeyVectors.inputs.salt);
       for (const [name, address] of Object.entries(contracts)) {
         expect(address).toBe(masterKeyVectors.inputs.contracts[name as keyof typeof masterKeyVectors.inputs.contracts]);
       }
     });
-
-    it("the empty form address is the master-key vectors' wallet address", () => {
-      expect(outputs.forms.empty.address).toBe(masterKeyVectors.outputs.walletAddress);
-    });
   });
 
   it("fixture file sha256 is pinned", () => {
     expect(ethers.sha256(readInitialTxKeyVectorsFile()).slice(2)).toBe(
-      "f192f24cbe515c8f2297db09a41d01e5a83be996f097b9f3bd1a8d3f3172442e"
+      "1bdf9983d014e3917d054adf5b294b6286e96e80348ec2923b50fed16f5458d2"
     );
   });
 });

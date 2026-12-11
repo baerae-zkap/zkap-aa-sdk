@@ -301,7 +301,7 @@ function txKeyCopyMismatches(
  * `operational` checks the layout, not every value: a state classified as
  * `operational` can still fail {@link reconstructOperationalMasterKey} when its
  * on-chain anchor or `hAudList` fails the builder's range checks (each value
- * below the BN254 scalar field size, `hAudList ≠ 0`).
+ * below the BLS12-381 scalar field size, `hAudList ≠ 0`).
  *
  * Pure: never throws and never modifies `state`.
  */

@@ -1,29 +1,69 @@
 import { ethers } from "ethers";
 import { IUserOpSigner } from "../utils/IUserOpSigner";
 import { PrimitiveAccountKeyTypes } from "../types/AccountKey";
-import { BN254_FR } from "../utils/crypto";
+import { SNARK_SCALAR_FIELD } from "../utils/crypto";
 import { AaOperationError, AaOperationErrorCode } from "../errors";
+import { ZK_PROOF_WORD_COUNT, ZK_SIGNATURE_TYPES } from "../master/constants";
 
-function validateBN254Field(value: string, label: string): void {
+/** Order of the BLS12-381 base field (p): every proof coordinate is below it. */
+const BLS12_381_BASE_FIELD =
+  0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaabn;
+/** A uint256 as decimal or 0x-hex, the two forms the proving SDKs return. */
+const UINT_STRING = /^(0x[0-9a-fA-F]{1,64}|\d+)$/;
+
+/** One public input: a decimal or 0x-hex string below the BLS12-381 scalar field order. */
+function parseScalarField(value: string, label: string): bigint {
+  if (typeof value !== "string" || !UINT_STRING.test(value)) {
+    throw new AaOperationError({
+      code: AaOperationErrorCode.SIGNER_PROOF_INVALID,
+      operation: "set_proof_data",
+      message: `setProofData: ${label} must be a decimal or 0x-hex string, got ${JSON.stringify(value)}`,
+    });
+  }
   const val = BigInt(value);
-  if (val < 0n || val >= BN254_FR) {
+  if (val >= SNARK_SCALAR_FIELD) {
     throw new AaOperationError({
       code: AaOperationErrorCode.CRYPTO_FIELD_RANGE,
-      operation: "validate_b_n254_field",
-      message: `${label} is out of BN254 scalar field range: ${value}`,
+      operation: "validate_scalar_field",
+      message: `${label} is out of BLS12-381 scalar field range: ${value}`,
     });
+  }
+  return val;
+}
+
+/** Checks one proof: 16 uint256 words whose (hi, lo) pairs are base field elements. */
+function validateProofWords(words: string[], label: string): void {
+  for (let j = 0; j < words.length; j++) {
+    if (typeof words[j] !== "string" || !UINT_STRING.test(words[j]) || BigInt(words[j]) >= 1n << 256n) {
+      throw new AaOperationError({
+        code: AaOperationErrorCode.SIGNER_PROOF_INVALID,
+        operation: "set_proof_data",
+        message: `setProofData: ${label}[${j}] must be a uint256 as a decimal or 0x-hex string, got ${JSON.stringify(words[j])}`,
+      });
+    }
+  }
+  for (let j = 0; j < words.length; j += 2) {
+    if ((BigInt(words[j]) << 256n) + BigInt(words[j + 1]) >= BLS12_381_BASE_FIELD) {
+      throw new AaOperationError({
+        code: AaOperationErrorCode.CRYPTO_FIELD_RANGE,
+        operation: "set_proof_data",
+        message: `setProofData: ${label}[${j}..${j + 1}] (hi, lo) is not below the BLS12-381 base field order`,
+      });
+    }
   }
 }
 
 export class ZkOidcSigner implements IUserOpSigner {
   public readonly keyTypes: number[] = [PrimitiveAccountKeyTypes.keyZkOAuthRS256];
-  private sharedInputs: string[] | undefined;
-  private jwtExpList: string[] | undefined;
-  private partialRhsList: string[] | undefined;
+  private sharedInputs: bigint[] | undefined;
+  private jwtExpList: bigint[] | undefined;
+  private partialRhsList: bigint[] | undefined;
   private proofs: string[][] | undefined;
 
   /**
    * Sets ZK proof data.
+   * Public inputs and proof words are decimal or 0x-hex strings, so the proving SDK's
+   * output can be passed as it is.
    * @param data.sharedInputs - Array of 6 elements
    *   - [0] hanchor: Anchor hash
    *   - [1] h_ctx: Context hash
@@ -34,7 +74,10 @@ export class ZkOidcSigner implements IUserOpSigner {
    *   - [5] h_aud_list: Audience list hash
    * @param data.jwtExpList - K elements: jwt_exp (Unix timestamp) for each proof
    * @param data.partialRhsList - K elements: partial_rhs for each proof
-   * @param data.proofs - K x 8 array: K Groth16 proofs
+   * @param data.proofs - K x 16 array: K Groth16 proofs over BLS12-381, each as the verifier's
+   *   16 uint256 words (A.x, A.y, B.x.c0, B.x.c1, B.y.c0, B.y.c1, C.x, C.y, every coordinate
+   *   split into hi = value >> 256 and lo = value mod 2^256), as decimal or 0x-hex strings.
+   *   This is the form the proving SDK returns; the signer does not split coordinates itself.
    */
   setProofData(data: {
     sharedInputs: string[];
@@ -49,16 +92,7 @@ export class ZkOidcSigner implements IUserOpSigner {
         message: `setProofData: sharedInputs must be an array of 6 elements, got ${data.sharedInputs?.length}`,
       });
     }
-    for (let i = 0; i < data.sharedInputs.length; i++) {
-      if (typeof data.sharedInputs[i] !== 'string' || !/^\d+$/.test(data.sharedInputs[i])) {
-        throw new AaOperationError({
-          code: AaOperationErrorCode.SIGNER_PROOF_INVALID,
-          operation: "set_proof_data",
-          message: `setProofData: sharedInputs[${i}] must be a numeric string, got ${JSON.stringify(data.sharedInputs[i])}`,
-        });
-      }
-      validateBN254Field(data.sharedInputs[i], `sharedInputs[${i}]`);
-    }
+    const sharedInputs = data.sharedInputs.map((v, i) => parseScalarField(v, `sharedInputs[${i}]`));
     if (!Array.isArray(data.jwtExpList)) {
       throw new AaOperationError({
         code: AaOperationErrorCode.SIGNER_PROOF_INVALID,
@@ -95,29 +129,22 @@ export class ZkOidcSigner implements IUserOpSigner {
       });
     }
     for (let i = 0; i < data.proofs.length; i++) {
-      if (!Array.isArray(data.proofs[i]) || data.proofs[i].length !== 8) {
+      if (!Array.isArray(data.proofs[i]) || data.proofs[i].length !== ZK_PROOF_WORD_COUNT) {
         throw new AaOperationError({
           code: AaOperationErrorCode.SIGNER_PROOF_INVALID,
           operation: "set_proof_data",
-          message: `setProofData: proofs[${i}] must be an array of 8 elements, got ${data.proofs[i]?.length}`,
+          message: `setProofData: proofs[${i}] must be an array of ${ZK_PROOF_WORD_COUNT} elements, got ${data.proofs[i]?.length}`,
         });
       }
     }
-    // Validate BN254 scalar field range
-    for (let i = 0; i < data.jwtExpList.length; i++) {
-      validateBN254Field(data.jwtExpList[i], `jwtExpList[${i}]`);
-    }
-    for (let i = 0; i < data.partialRhsList.length; i++) {
-      validateBN254Field(data.partialRhsList[i], `partialRhsList[${i}]`);
-    }
+    const jwtExpList = data.jwtExpList.map((v, i) => parseScalarField(v, `jwtExpList[${i}]`));
+    const partialRhsList = data.partialRhsList.map((v, i) => parseScalarField(v, `partialRhsList[${i}]`));
     for (let i = 0; i < data.proofs.length; i++) {
-      for (let j = 0; j < data.proofs[i].length; j++) {
-        validateBN254Field(data.proofs[i][j], `proofs[${i}][${j}]`);
-      }
+      validateProofWords(data.proofs[i], `proofs[${i}]`);
     }
-    this.sharedInputs = data.sharedInputs;
-    this.jwtExpList = data.jwtExpList;
-    this.partialRhsList = data.partialRhsList;
+    this.sharedInputs = sharedInputs;
+    this.jwtExpList = jwtExpList;
+    this.partialRhsList = partialRhsList;
     this.proofs = data.proofs;
   }
 
@@ -126,7 +153,7 @@ export class ZkOidcSigner implements IUserOpSigner {
    * one-element list.
    *
    * Any 32-byte hash works, whatever it is a hash of; the proof's `sharedInputs[3]` must
-   * equal the hash mod SNARK_SCALAR_FIELD (BN254 scalar field), or this throws
+   * equal the hash mod SNARK_SCALAR_FIELD (BLS12-381 scalar field), or this throws
    * `SIGNER_PROOF_INVALID`. Besides a `userOpHash`, use it for the `digest` of an account
    * message (`accountMessageDigest().digest`). One signature does not serve both a
    * UserOperation and a message: they sign different hashes.
@@ -150,9 +177,8 @@ export class ZkOidcSigner implements IUserOpSigner {
     }
 
     // Validate binding between userOpHash and sharedInputs[3]
-    // sharedInputs[3] == userOpHash mod BN254_FR
-    const expectedHSignUserOp = (BigInt(userOpHash) % BN254_FR).toString();
-    if (this.sharedInputs[3] !== expectedHSignUserOp) {
+    // sharedInputs[3] == userOpHash mod SNARK_SCALAR_FIELD
+    if (this.sharedInputs[3] !== BigInt(userOpHash) % SNARK_SCALAR_FIELD) {
       throw new AaOperationError({
         code: AaOperationErrorCode.SIGNER_PROOF_INVALID,
         operation: "sign_user_op_hash",
@@ -162,7 +188,7 @@ export class ZkOidcSigner implements IUserOpSigner {
 
     const abiCoder = ethers.AbiCoder.defaultAbiCoder();
     const encoded = abiCoder.encode(
-      ["uint256[6]", "uint256[]", "uint256[]", "uint256[8][]"],
+      ZK_SIGNATURE_TYPES,
       [this.sharedInputs, this.jwtExpList, this.partialRhsList, this.proofs]
     );
 

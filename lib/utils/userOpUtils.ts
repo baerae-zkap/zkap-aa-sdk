@@ -1,7 +1,7 @@
 import { ethers } from "ethers";
 import type { UserOperation, PackedUserOperation, PimlicoUserOperation } from "../types/UserOperation";
 import { AaOperationError, AaOperationErrorCode } from "../errors";
-import { MASTER_OP_KEY_INDEX_LIST } from "../master/constants";
+import { MASTER_OP_KEY_INDEX_LIST, ZK_PROOF_WORD_COUNT, ZK_SIGNATURE_TYPES } from "../master/constants";
 
 // ---------------------------------------------------------------------------
 // Pack / Unpack UserOperation
@@ -197,7 +197,7 @@ export function toPimlicoFormat(packed: PackedUserOperation): PimlicoUserOperati
 // ---------------------------------------------------------------------------
 
 const MAX = ethers.MaxUint256;
-const DUMMY_PROOF_8: bigint[] = [MAX, MAX, MAX, MAX, MAX, MAX, MAX, MAX];
+const DUMMY_PROOF: bigint[] = Array.from({ length: ZK_PROOF_WORD_COUNT }, () => MAX);
 
 /**
  * Create a dummy ZK signature for gas estimation.
@@ -211,12 +211,12 @@ const DUMMY_PROOF_8: bigint[] = [MAX, MAX, MAX, MAX, MAX, MAX, MAX, MAX];
 export function createDummyZkSignature(n: number): string {
   const count = n >= 3 ? 3 : 1;
   return ethers.AbiCoder.defaultAbiCoder().encode(
-    ["uint256[6]", "uint256[]", "uint256[]", "uint256[8][]"],
+    ZK_SIGNATURE_TYPES,
     [
       [MAX, MAX, MAX, MAX, MAX, MAX],
       Array.from({ length: count }, () => MAX),
       Array.from({ length: count }, () => MAX),
-      Array.from({ length: count }, () => DUMMY_PROOF_8),
+      Array.from({ length: count }, () => DUMMY_PROOF),
     ]
   );
 }
@@ -273,7 +273,7 @@ export function createDummyCosignSignature(): string {
  * produces these same bytes.
  * @param proofCount - 1 for the initial master key (1-of-1 zk key), 3 for the
  *   operational master key (3-of-6 zk key, three proofs)
- * @returns ABI-encoded signature, 1120 bytes for one proof and 1760 bytes for three
+ * @returns ABI-encoded signature, 1376 bytes for one proof and 2528 bytes for three
  * @throws `AaOperationError` (`INPUT_OUT_OF_RANGE`) when `proofCount` is not 1 or 3
  */
 export function createDummyMasterOpSignature(proofCount: 1 | 3): string {

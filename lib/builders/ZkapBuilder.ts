@@ -9,7 +9,7 @@ import {
   ZkapAccountFactoryABI,
 } from "../types/abi";
 import { ethers } from "ethers";
-import { MASTER_OP_SIGNER_KEY_TYPES } from "../master/constants";
+import { MASTER_OP_SIGNER_KEY_TYPES, ZK_SIGNATURE_TYPES } from "../master/constants";
 import {
   PaymasterService,
   PaymasterServiceConfig,
@@ -60,13 +60,16 @@ export class ZkapBuilder extends BaseAccountBuilder {
    * zk-OAuth validation with the shuffled 3-of-6 circuit — the conservative default,
    * used whenever the proof count cannot be determined from the signature.
    * Sepolia-measured `validateUserOp` (EntryPoint v0.8, updateMasterKey / updateTxKey):
-   * 753,719–753,790 gas across 6 ops → x1.2 in autoFillUserOp gives a 1,110,000
+   * BN254 verifier: 753,719–753,790 gas across 6 ops → x1.2 in autoFillUserOp gives a 1,110,000
    * verificationGasLimit (~1.43x measured). Was 1,000,000.
+   * BLS12-381 verifier, local hardhat (prague) with real proofs: 804,308 for updateMasterKey and
+   * for updateKeys (zk key 759,148 + cosigner 11,364) → ~1.38x of 1,110,000.
    */
   static readonly ZK_OAUTH_RS256_KEY_VALIDATION_GAS = 900000n;
   /**
    * zk-OAuth validation with a SINGLE proof (1-of-1) — the wallet-deployment signature.
-   * Sepolia-measured `validateUserOp`: 250,215 (sponsored) / 278,797 (user-paid).
+   * BN254 verifier, Sepolia-measured `validateUserOp`: 250,215 (sponsored) / 278,797 (user-paid).
+   * BLS12-381 verifier, local hardhat (prague) with a real proof: 268,148 (zk key 253,114).
    * A deploy op's 3-of-6 verification happens inside `updateKeys` EXECUTION (callGasLimit),
    * not in validation, which is why the two profiles differ this much.
    */
@@ -80,7 +83,9 @@ export class ZkapBuilder extends BaseAccountBuilder {
    * the 3-of-6 zk + cosigner + passkey master key) succeeded was 1,202,822 for a wallet
    * deployed without a tx key and 1,230,744 for a wallet deployed with a copy of its initial
    * master key as tx key (see `encodeInitialTxKey`); this keeps roughly 1.50x and 1.46x of
-   * those, so one value serves both forms. Under-declaring is the expensive failure: execution reverts
+   * those, so one value serves both forms. These were measured against the BN254 verifier; against
+   * the BLS12-381 verifier the no-tx-key `updateKeys` call used 1,204,643 gas (local hardhat,
+   * prague), so the same value still keeps ~1.51x. Under-declaring is the expensive failure: execution reverts
    * on-chain, the op is still charged, and the wallet stays deployed with its initial keys.
    * Over-declaring is cheap but not free: EntryPoint v0.8 charges 10% of the unused
    * callGasLimit as a penalty. Re-measure whenever the contracts are redeployed.
@@ -212,7 +217,7 @@ export class ZkapBuilder extends BaseAccountBuilder {
         return null;
       }
       const decodedProof = abiCoder.decode(
-        ["uint256[6]", "uint256[]", "uint256[]", "uint256[8][]"],
+        ZK_SIGNATURE_TYPES,
         keySignatureList[0]
       );
       const proofs = decodedProof[3];
