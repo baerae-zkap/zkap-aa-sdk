@@ -62,6 +62,9 @@ to the new verifier ABI together.
   key is no longer the one in `master-key-cosign-vectors.json`. The
   re-encoded stand-in is not accepted by any verifier, and `validatorResult`
   is still the value read for the earlier encoding: compare encodings only.
+- CI: the release workflow publishes a release candidate (tag
+  `vX.Y.Z-rc.N`, version `x.y.z-rc.N`) under the npm `next` dist-tag;
+  `latest` stays on the last final release.
 
 ### Removed
 

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to publish (e.g. v1.2.0). Auto-extracted from tag on tag push.'
+        description: 'Version to publish (e.g. v1.2.0, or v1.2.0-rc.1 for a release candidate). Auto-extracted from tag on tag push.'
         type: string
         required: false
       skip-tests:
@@ -14,6 +14,7 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+'
 
 permissions:
   contents: read
@@ -33,12 +34,22 @@ jobs:
         run: |
           VERSION="${{ inputs.version || github.ref_name }}"
           VERSION="${VERSION#v}"
-          if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::Invalid version format: $VERSION (expected x.y.z)"
+          if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.(0|[1-9][0-9]*))?$'; then
+            echo "::error::Invalid version format: $VERSION (expected x.y.z or x.y.z-rc.N)"
             exit 1
           fi
+          # A release candidate goes to the `next` dist-tag so `latest` keeps the last
+          # final release. The "newer than published" check below compares against
+          # `latest`, which is why an rc must never become `latest`: `sort -V` orders
+          # x.y.z-rc.N after x.y.z, so the final x.y.z would then be refused.
+          if [[ "$VERSION" == *-* ]]; then
+            DIST_TAG=next
+          else
+            DIST_TAG=latest
+          fi
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Version: $VERSION"
+          echo "dist-tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION (dist-tag: $DIST_TAG)"
 
       - name: Verify package.json version matches release version
         shell: bash
@@ -103,7 +114,8 @@ jobs:
           node -e "const fs=require('fs'),p=require('./package.json'); if(!fs.existsSync(p.types)) throw new Error('missing types: '+p.types); console.log('types OK:', p.types)"
 
       - name: Publish dry-run
-        run: npm publish --dry-run
+        # npm >= 11 refuses a prerelease version without an explicit --tag.
+        run: npm publish --dry-run --tag ${{ steps.version.outputs.dist-tag }}
 
       - name: Publish to npm
         # Uses OIDC Trusted Publishing — no NPM_TOKEN secret needed.
@@ -113,5 +125,5 @@ jobs:
           NODE_AUTH_TOKEN: ''
         run: |
           npm pkg delete scripts.prepare 2>/dev/null || true
-          echo "Publishing v${{ steps.version.outputs.value }} to npmjs.com"
-          npm publish --access public --tag latest --provenance
+          echo "Publishing v${{ steps.version.outputs.value }} to npmjs.com (dist-tag: ${{ steps.version.outputs.dist-tag }})"
+          npm publish --access public --tag ${{ steps.version.outputs.dist-tag }} --provenance
