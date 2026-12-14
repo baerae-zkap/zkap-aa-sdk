@@ -152,6 +152,26 @@ describe("ZkapBuilder gas profile (real ABI coding)", () => {
         expect(builder.getUserOp().signature).toBe(createDummyMasterOpSignature(proofCount));
       }
     );
+
+    it("the dummy autoFillUserOp installs when no signature is set is as long as a three-proof master op signature", async () => {
+      // No setSignature(): autoFillUserOp sizes its own dummy from the signer key types
+      // ([zk, cosigner] by default for a master op). A shorter dummy under-declares
+      // preVerificationGas against the real three-proof signature.
+      const builder = new ZkapBuilder(accountInfo);
+      builder.setSender(SENDER);
+      builder.setNonce("0x1");
+      builder.setUpdateMasterKeyCallData(ENCODED_MASTER_KEY);
+      await builder.autoFillUserOp();
+
+      expect(ethers.dataLength(builder.getUserOp().signature)).toBe(MASTER_OP_SIGNATURE_LENGTH.threeProofs);
+    });
+
+    it("the dummy for a zk-only op carries a zk part as long as a three-proof zk signature", async () => {
+      const builder = await build();
+
+      const [, keySignatures] = ethers.AbiCoder.defaultAbiCoder().decode(["uint8[]", "bytes[]"], builder.getUserOp().signature);
+      expect(ethers.dataLength(keySignatures[0])).toBe(ethers.dataLength(createDummyZkSignature(3)));
+    });
   });
 
   describe("applyBundlerPreVerificationGas", () => {

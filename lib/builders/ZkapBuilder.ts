@@ -99,7 +99,7 @@ export class ZkapBuilder extends BaseAccountBuilder {
     3: 100,    // keySecp256r1: DER-encoded P-256
     4: 800,    // keyWebAuthn: authenticatorData + clientDataJSON + DER sig + 4x uint256
     5: 300,    // keyOAuthRS256: RSA-2048 signature + metadata
-    6: 2000,   // keyZkOAuthRS256: ZK proof (large)
+    6: 2112,   // keyZkOAuthRS256: three 16-word proofs (384 + 576 * 3), the most a 1-of-1 or 3-of-6 key signs with
   };
 
   protected factoryInterface: ethers.Interface = new ethers.Interface(
