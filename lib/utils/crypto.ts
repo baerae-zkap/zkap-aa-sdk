@@ -2,9 +2,10 @@ import { ethers } from "ethers";
 
 import { AaOperationError, AaOperationErrorCode } from "../errors";
 
-export const BN254_FR =
-  21888242871839275222246405745257275088548364400416034343698204186575808495617n;
-const MODULUS_BIT_SIZE = 254;
+/** Order of the BLS12-381 scalar field (r): every public input of the zk circuit is below it. */
+export const SNARK_SCALAR_FIELD =
+  0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001n;
+const MODULUS_BIT_SIZE = 255;
 const LIMB_WIDTH = Math.floor((MODULUS_BIT_SIZE - 1) / 8); // = 31
 
 // NOTE: This is a custom SHA-256 block compression for ZK circuit intermediate state computation, not a general-purpose hash. Cannot be replaced by ethers.sha256.
@@ -218,32 +219,6 @@ const K = [
   0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
-function commonVkParser(
-  commonVk: string[]
-): [string[][], string, string, string, string] {
-  const g1Generator = [commonVk[0], commonVk[1]];
-  const g2Generator = [commonVk[3], commonVk[2], commonVk[5], commonVk[4]];
-  const g2X = [commonVk[7], commonVk[6], commonVk[9], commonVk[8]];
-  const g1Z = [commonVk[10], commonVk[11]];
-  const g2Z = [commonVk[13], commonVk[12], commonVk[15], commonVk[14]];
-
-  const pairingVk = [g1Generator, g2Generator, g2X, g1Z, g2Z];
-
-  const n = commonVk[16];
-  const m0 = commonVk[17];
-  const sigma = commonVk[18];
-  const omega = commonVk[19];
-
-  const verifyingKeyBase: [string[][], string, string, string, string] = [
-    pairingVk,
-    n,
-    m0,
-    sigma,
-    omega,
-  ];
-  return verifyingKeyBase;
-}
-
 function getSignedMessageHash(message: string): string {
   const signedMessage = ethers.keccak256(
     ethers.concat([
@@ -253,94 +228,6 @@ function getSignedMessageHash(message: string): string {
   );
 
   return signedMessage;
-}
-
-function userSpecificVkParser(userVk: string[] | bigint[]): bigint[][] {
-  if (userVk.length !== 16) {
-    throw new AaOperationError({
-      code: AaOperationErrorCode.CRYPTO_INVALID_LENGTH,
-      operation: "user_specific_vk_parser",
-      message: "userVk length must be 16",
-    });
-  }
-
-  const g2Mu = [
-    BigInt(userVk[1].toString()),
-    BigInt(userVk[0].toString()),
-    BigInt(userVk[3].toString()),
-    BigInt(userVk[2].toString()),
-  ];
-
-  const g2MuX = [
-    BigInt(userVk[5].toString()),
-    BigInt(userVk[4].toString()),
-    BigInt(userVk[7].toString()),
-    BigInt(userVk[6].toString()),
-  ];
-
-  const g2MuZ = [
-    BigInt(userVk[9].toString()),
-    BigInt(userVk[8].toString()),
-    BigInt(userVk[11].toString()),
-    BigInt(userVk[10].toString()),
-  ];
-
-  const vAcc = [
-    BigInt(userVk[13].toString()),
-    BigInt(userVk[12].toString()),
-    BigInt(userVk[15].toString()),
-    BigInt(userVk[14].toString()),
-  ];
-
-  const userSpecificVk = [g2Mu, g2MuX, g2MuZ, vAcc];
-
-  return userSpecificVk;
-}
-
-function userSpecificVkToStringArray(userSpecificVk: bigint[][]): string[] {
-  if (userSpecificVk.length !== 4) {
-    throw new AaOperationError({
-      code: AaOperationErrorCode.CRYPTO_INVALID_LENGTH,
-      operation: "user_specific_vk_to_string_array",
-      message: "userSpecificVk must have 4 elements",
-    });
-  }
-
-  const [g2Mu, g2MuX, g2MuZ, vAcc] = userSpecificVk;
-
-  // Verify each array has exactly 4 elements
-  if (
-    g2Mu.length !== 4 ||
-    g2MuX.length !== 4 ||
-    g2MuZ.length !== 4 ||
-    vAcc.length !== 4
-  ) {
-    throw new AaOperationError({
-      code: AaOperationErrorCode.CRYPTO_INVALID_LENGTH,
-      operation: "user_specific_vk_to_string_array",
-      message: "Each element in userSpecificVk must have 4 elements",
-    });
-  }
-
-  // Rearrange back to original order
-  return [
-    g2Mu[1].toString(),
-    g2Mu[0].toString(),
-    g2Mu[3].toString(),
-    g2Mu[2].toString(),
-    g2MuX[1].toString(),
-    g2MuX[0].toString(),
-    g2MuX[3].toString(),
-    g2MuX[2].toString(),
-    g2MuZ[1].toString(),
-    g2MuZ[0].toString(),
-    g2MuZ[3].toString(),
-    g2MuZ[2].toString(),
-    vAcc[1].toString(),
-    vAcc[0].toString(),
-    vAcc[3].toString(),
-    vAcc[2].toString(),
-  ];
 }
 
 /**
@@ -383,7 +270,7 @@ export function formattingModulorN(n: string | Uint8Array): string[] {
 /**
  * TypeScript port of Rust's calculate_max_claim_len.
  * @param userMaxClaimLen Maximum claim length requested by the user
- * @param modulusBitSize   Modulus bit size of the field (default: BN254)
+ * @param modulusBitSize   Modulus bit size of the field (default: BLS12-381 scalar field)
  * @returns max_claim_len aligned to field limb units
  */
 export function calculateMaxClaimLen(
@@ -420,15 +307,15 @@ function beBytesToBigInt(bytes: Uint8Array): bigint {
   return x;
 }
 
-/** Equivalent to Rust's F::from_be_bytes_mod_order: splits into 31-byte chunks, reduces mod p */
-function strToFieldsBN254(s: string): bigint[] {
+/** Equivalent to Rust's F::from_be_bytes_mod_order: splits into 31-byte chunks, reduces mod r */
+function strToFields(s: string): bigint[] {
   const bytes = new TextEncoder().encode(s);
 
   /* istanbul ignore next */
   if (bytes.length % LIMB_WIDTH !== 0) {
     throw new AaOperationError({
       code: AaOperationErrorCode.CRYPTO_INVALID_LENGTH,
-      operation: "str_to_fields_b_n254",
+      operation: "str_to_fields",
       message: `Input length (${bytes.length}) must be a multiple of ${LIMB_WIDTH}.`,
     });
   }
@@ -436,13 +323,13 @@ function strToFieldsBN254(s: string): bigint[] {
   const out: bigint[] = [];
   for (let i = 0; i < bytes.length; i += LIMB_WIDTH) {
     const chunk = bytes.subarray(i, i + LIMB_WIDTH);
-    const n = beBytesToBigInt(chunk) % BN254_FR;
+    const n = beBytesToBigInt(chunk) % SNARK_SCALAR_FIELD;
     out.push(n);
   }
   return out;
 }
 
-export function padAndStrToFieldsBN254(
+export function padAndStrToFields(
   s: string,
   userMaxClaimLen: number,
   padChar: number
@@ -451,17 +338,14 @@ export function padAndStrToFieldsBN254(
 
   s = padStr(s, maxClaimLen, padChar);
 
-  return strToFieldsBN254(s);
+  return strToFields(s);
 }
 
 export default {
   sha256BlockCompress,
   getOutOfCircuitHashSegment,
   Utf8ToUint8Array,
-  commonVkParser,
-  userSpecificVkParser,
-  userSpecificVkToStringArray,
   getSignedMessageHash,
   formattingModulorN,
-  padAndStrToFieldsBN254,
+  padAndStrToFields,
 };

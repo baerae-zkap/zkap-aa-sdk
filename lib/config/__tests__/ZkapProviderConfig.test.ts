@@ -34,12 +34,10 @@ describe("ZkapProviderConfig", () => {
   describe("custom", () => {
     const customConfig: ZkapProviderConfigOptions = {
       providers: {
-        GOOGLE: { clientId: "my-google-id", hAud: "0xAAA" },
-        KAKAO: { clientId: "my-kakao-id", hAud: "0xBBB" },
-        APPLE: { clientId: "my-apple-id", hAud: "0xCCC" },
+        GOOGLE: { clientId: "my-google-id" },
+        KAKAO: { clientId: "my-kakao-id" },
+        APPLE: { clientId: "my-apple-id" },
       },
-      hAudLists: "0xDDD",
-      hAudLists1: "0xEEE",
     };
 
     it("should use custom values", () => {
@@ -47,9 +45,6 @@ describe("ZkapProviderConfig", () => {
       expect(config.getClientId("GOOGLE")).toBe("my-google-id");
       expect(config.getClientId("KAKAO")).toBe("my-kakao-id");
       expect(config.getClientId("APPLE")).toBe("my-apple-id");
-      expect(config.getHAud("GOOGLE")).toBe("0xAAA");
-      expect(config.getHAudLists()).toBe("0xDDD");
-      expect(config.getHAudLists1()).toBe("0xEEE");
     });
   });
 
@@ -61,23 +56,9 @@ describe("ZkapProviderConfig", () => {
       expect(config.getClientId("KAKAO")).toBeTruthy();
     });
 
-    it("getHAud returns hex string", () => {
-      expect(config.getHAud("GOOGLE")).toMatch(/^0x[0-9a-fA-F]+$/);
-      expect(config.getHAud("KAKAO")).toMatch(/^0x[0-9a-fA-F]+$/);
-    });
-
-    it("getHAudLists returns hex string", () => {
-      expect(config.getHAudLists()).toMatch(/^0x[0-9a-fA-F]+$/);
-    });
-
-    it("getHAudLists1 returns hex string", () => {
-      expect(config.getHAudLists1()).toMatch(/^0x[0-9a-fA-F]+$/);
-    });
-
     it("getProviderEntry returns full entry", () => {
       const entry = config.getProviderEntry("GOOGLE");
-      expect(entry).toHaveProperty("clientId");
-      expect(entry).toHaveProperty("hAud");
+      expect(entry).toEqual({ clientId: PRESETS["embedded-zkap"].providers.GOOGLE.clientId });
     });
 
     it("getProviderEntry throws on unknown provider", () => {
@@ -96,8 +77,6 @@ describe("ZkapProviderConfig", () => {
       expect(json.providers.GOOGLE).toBeDefined();
       expect(json.providers.KAKAO).toBeDefined();
       expect(json.providers.APPLE).toBeDefined();
-      expect(json.hAudLists).toBeTruthy();
-      expect(json.hAudLists1).toBeTruthy();
     });
 
     it("roundtrip: custom(toJSON()) produces same values", () => {
@@ -106,8 +85,6 @@ describe("ZkapProviderConfig", () => {
 
       expect(roundtrip.getClientId("GOOGLE")).toBe(original.getClientId("GOOGLE"));
       expect(roundtrip.getClientId("KAKAO")).toBe(original.getClientId("KAKAO"));
-      expect(roundtrip.getHAudLists()).toBe(original.getHAudLists());
-      expect(roundtrip.getHAudLists1()).toBe(original.getHAudLists1());
     });
   });
 
@@ -123,7 +100,6 @@ describe("ZkapProviderConfig", () => {
       const config = ZkapProviderConfig.fromPreset("embedded-zkap");
       const entry = config.getProviderEntry("APPLE");
       expect(entry.clientId).toBe("");
-      expect(entry.hAud).toBe("");
     });
   });
 
@@ -149,14 +125,6 @@ describe("ZkapProviderConfig", () => {
       expect(embeddedConfig.getClientId("GOOGLE")).not.toBe(
         web3Config.getClientId("GOOGLE")
       );
-    });
-
-    it("embedded-zkap and zkap-web3 have different hAudLists", () => {
-      const embeddedConfig = ZkapProviderConfig.fromPreset("embedded-zkap");
-      const web3Config = ZkapProviderConfig.fromPreset("zkap-web3");
-
-      expect(embeddedConfig.getHAudLists()).not.toBe(web3Config.getHAudLists());
-      expect(embeddedConfig.getHAudLists1()).not.toBe(web3Config.getHAudLists1());
     });
   });
 });

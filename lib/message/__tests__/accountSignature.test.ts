@@ -2,14 +2,14 @@ import { ethers } from "ethers";
 import { checkCosignedSignature, decodeAccountSignature } from "../accountSignature";
 import { AaOperationError, AaOperationErrorCode } from "../../errors";
 import { MASTER_OP_SIGNATURE_LENGTH } from "../../master/constants";
-import { BN254_FR } from "../../utils/crypto";
+import { SNARK_SCALAR_FIELD } from "../../utils/crypto";
 import { loadInitialTxKeyVectors } from "../../__tests__/helpers/initialTxKeyVectors";
 
 const vectors = loadInitialTxKeyVectors();
 const messages = vectors.outputs.messages;
 const cosigner = vectors.outputs.birthState.master.signer;
 const coder = ethers.AbiCoder.defaultAbiCoder();
-const ZK_TYPES = ["uint256[6]", "uint256[]", "uint256[]", "uint256[8][]"];
+const ZK_TYPES = ["uint256[6]", "uint256[]", "uint256[]", "uint256[16][]"];
 /** secp256k1 group order. */
 const SECP256K1_N = BigInt("0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141");
 
@@ -64,8 +64,8 @@ describe("account signature vectors", () => {
     const encoded = encodeAccountSignature([0, 1], [m.zkSignature, m.cosignSignature]);
     expect(encoded).toBe(m.accountSignature);
     expect(ethers.dataLength(encoded)).toBe(m.accountSignatureBytes);
-    expect(m.accountSignatureBytes).toBe(1120);
-    expect(MASTER_OP_SIGNATURE_LENGTH.singleProof).toBe(1120);
+    expect(m.accountSignatureBytes).toBe(1376);
+    expect(MASTER_OP_SIGNATURE_LENGTH.singleProof).toBe(1376);
   });
 
   it.each(messages.map((m) => [m.id, m] as const))("%s: the cosigner signature recovers to the signer from the digest only", (_id, m) => {
@@ -196,14 +196,14 @@ describe("checkCosignedSignature", () => {
       expectCheckError(
         () => checkCosignedSignature({ ...base, proofCount: 3 }),
         AaOperationErrorCode.INPUT_INVALID_FORMAT,
-        /expected 1760 bytes/
+        /expected 2528 bytes/
       );
     });
 
     it.each([
       ["one byte longer", m.accountSignature + "00"],
       ["one byte shorter", m.accountSignature.slice(0, -2)],
-      ["non-hex", "0x" + "zz".repeat(1120)],
+      ["non-hex", "0x" + "zz".repeat(1376)],
       ["non-string", 1],
     ])("rejects a signature %s with INPUT_INVALID_FORMAT", (_label, value) => {
       expectCheckError(
@@ -218,7 +218,7 @@ describe("checkCosignedSignature", () => {
       const signature = encodeAccountSignature([0, 1], [m.zkSignature, compact]);
       expectCheckError(() => checkCosignedSignature({ ...base, signature }), AaOperationErrorCode.INPUT_INVALID_FORMAT);
       // Same rejection when the total length is made to match.
-      const padded = encodePadded([0, 1], [m.zkSignature, compact], 1120);
+      const padded = encodePadded([0, 1], [m.zkSignature, compact], 1376);
       expectCheckError(
         () => checkCosignedSignature({ ...base, signature: padded }),
         AaOperationErrorCode.INPUT_INVALID_FORMAT,
@@ -228,7 +228,7 @@ describe("checkCosignedSignature", () => {
 
     it("rejects a 66-byte cosigner signature with INPUT_INVALID_FORMAT", () => {
       const signature = encodeAccountSignature([0, 1], [m.zkSignature, m.cosignSignature + "00"]);
-      expect(ethers.dataLength(signature)).toBe(1120);
+      expect(ethers.dataLength(signature)).toBe(1376);
       expectCheckError(
         () => checkCosignedSignature({ ...base, signature }),
         AaOperationErrorCode.INPUT_INVALID_FORMAT,
@@ -248,7 +248,7 @@ describe("checkCosignedSignature", () => {
   describe("key indices", () => {
     it("rejects indices [1, 0] (signatures swapped) with INPUT_INVALID", () => {
       const signature = encodeAccountSignature([1, 0], [m.cosignSignature, m.zkSignature]);
-      expect(ethers.dataLength(signature)).toBe(1120);
+      expect(ethers.dataLength(signature)).toBe(1376);
       expectCheckError(() => checkCosignedSignature({ ...base, signature }), AaOperationErrorCode.INPUT_INVALID, /key indices/);
     });
 
@@ -258,12 +258,12 @@ describe("checkCosignedSignature", () => {
     });
 
     it("rejects a single index with INPUT_INVALID", () => {
-      const signature = encodePadded([0], [m.zkSignature, m.cosignSignature], 1120);
+      const signature = encodePadded([0], [m.zkSignature, m.cosignSignature], 1376);
       expectCheckError(() => checkCosignedSignature({ ...base, signature }), AaOperationErrorCode.INPUT_INVALID);
     });
 
     it("rejects three signatures with INPUT_INVALID", () => {
-      const signature = encodePadded([0, 1], [m.zkSignature, m.cosignSignature, "0x"], 1760);
+      const signature = encodePadded([0, 1], [m.zkSignature, m.cosignSignature, "0x"], 2528);
       expectCheckError(
         () => checkCosignedSignature({ ...base, signature, proofCount: 3 }),
         AaOperationErrorCode.INPUT_INVALID
@@ -275,9 +275,9 @@ describe("checkCosignedSignature", () => {
     it("rejects a non-canonical zk signature (same values, dynamic tails swapped) with INPUT_INVALID_FORMAT", () => {
       // Canonical layout: head = 6 static words + 3 offsets (0x120 bytes); tails in order
       // jwtExp, partialRhs, proofs. Swap where the two uint256[] tails sit and point their
-      // offsets at the swapped places: decodes to the same values, 704 bytes, not canonical.
+      // offsets at the swapped places: decodes to the same values, 960 bytes, not canonical.
       const zkBytes = ethers.getBytes(m.zkSignature);
-      expect(zkBytes.length).toBe(704);
+      expect(zkBytes.length).toBe(960);
       const word = (i: number) => zkBytes.slice(i * 32, (i + 1) * 32);
       const offJwt = Number(ethers.toBigInt(word(6)));
       const offRhs = Number(ethers.toBigInt(word(7)));
@@ -293,12 +293,12 @@ describe("checkCosignedSignature", () => {
         jwtTail,
         zkBytes.slice(offProofs),
       ]);
-      expect(ethers.dataLength(swapped)).toBe(704);
+      expect(ethers.dataLength(swapped)).toBe(960);
       expect(swapped).not.toBe(m.zkSignature);
       expect(coder.decode(ZK_TYPES, swapped).toArray(true)).toEqual(coder.decode(ZK_TYPES, m.zkSignature).toArray(true));
 
       const signature = encodeAccountSignature([0, 1], [swapped, m.cosignSignature]);
-      expect(ethers.dataLength(signature)).toBe(1120);
+      expect(ethers.dataLength(signature)).toBe(1376);
       expectCheckError(
         () => checkCosignedSignature({ ...base, signature }),
         AaOperationErrorCode.INPUT_INVALID_FORMAT,
@@ -309,7 +309,7 @@ describe("checkCosignedSignature", () => {
     it("rejects a zk signature that does not decode with INPUT_INVALID_FORMAT", () => {
       const junk = "0x" + "ff".repeat(ethers.dataLength(m.zkSignature));
       const signature = encodeAccountSignature([0, 1], [junk, m.cosignSignature]);
-      expect(ethers.dataLength(signature)).toBe(1120);
+      expect(ethers.dataLength(signature)).toBe(1376);
       expectCheckError(
         () => checkCosignedSignature({ ...base, signature }),
         AaOperationErrorCode.INPUT_INVALID_FORMAT,
@@ -318,7 +318,7 @@ describe("checkCosignedSignature", () => {
     });
 
     it("rejects one proof declared as three (length matched) with INPUT_INVALID", () => {
-      const signature = encodePadded([0, 1], [m.zkSignature, m.cosignSignature], 1760);
+      const signature = encodePadded([0, 1], [m.zkSignature, m.cosignSignature], 2528);
       expectCheckError(
         () => checkCosignedSignature({ ...base, signature, proofCount: 3 }),
         AaOperationErrorCode.INPUT_INVALID,
@@ -335,7 +335,7 @@ describe("checkCosignedSignature", () => {
         [partialRhs[0], partialRhs[0]],
         [proofs[0], proofs[0], proofs[0]],
       ]);
-      const signature = encodePadded([0, 1], [zk, m.cosignSignature], 1760);
+      const signature = encodePadded([0, 1], [zk, m.cosignSignature], 2528);
       expectCheckError(
         () => checkCosignedSignature({ ...base, signature, proofCount: 3 }),
         AaOperationErrorCode.INPUT_INVALID,
@@ -346,7 +346,7 @@ describe("checkCosignedSignature", () => {
     it("rejects sharedInputs[3] bound to another hash with INPUT_INVALID", () => {
       const [shared, jwtExp, partialRhs, proofs] = coder.decode(ZK_TYPES, m.zkSignature);
       const rebound = [...shared];
-      rebound[3] = (BigInt(messages[1].digest) % BN254_FR);
+      rebound[3] = (BigInt(messages[1].digest) % SNARK_SCALAR_FIELD);
       const zk = coder.encode(ZK_TYPES, [rebound, jwtExp, partialRhs, proofs]);
       const signature = encodeAccountSignature([0, 1], [zk, m.cosignSignature]);
       expectCheckError(() => checkCosignedSignature({ ...base, signature }), AaOperationErrorCode.INPUT_INVALID, /sharedInputs\[3\]/);
@@ -423,9 +423,9 @@ describe("checkCosignedSignature", () => {
     const signedHash = ethers.keccak256(ethers.toUtf8Bytes("three-proof test hash"));
     const key = new ethers.SigningKey("0x" + "01".repeat(32));
     const testCosigner = ethers.computeAddress(key.publicKey);
-    const proof = Array.from({ length: 8 }, (_, i) => BigInt(i + 1));
+    const proof = Array.from({ length: 16 }, (_, i) => BigInt(i + 1));
     const zk = coder.encode(ZK_TYPES, [
-      [BigInt(1), BigInt(2), BigInt(3), BigInt(signedHash) % BN254_FR, BigInt(5), BigInt(6)],
+      [BigInt(1), BigInt(2), BigInt(3), BigInt(signedHash) % SNARK_SCALAR_FIELD, BigInt(5), BigInt(6)],
       [BigInt(11), BigInt(12), BigInt(13)],
       [BigInt(21), BigInt(22), BigInt(23)],
       [proof, proof, proof],
@@ -433,9 +433,9 @@ describe("checkCosignedSignature", () => {
     const cosign = key.sign(signedHash).serialized;
     const signature = encodeAccountSignature([0, 1], [zk, cosign]);
 
-    it("is 1,760 bytes", () => {
-      expect(ethers.dataLength(signature)).toBe(1760);
-      expect(MASTER_OP_SIGNATURE_LENGTH.threeProofs).toBe(1760);
+    it("is 2,528 bytes", () => {
+      expect(ethers.dataLength(signature)).toBe(2528);
+      expect(MASTER_OP_SIGNATURE_LENGTH.threeProofs).toBe(2528);
     });
 
     it("passes with proofCount 3", () => {

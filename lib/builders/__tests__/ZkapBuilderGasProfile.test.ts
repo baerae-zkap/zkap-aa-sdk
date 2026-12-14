@@ -126,14 +126,14 @@ describe("ZkapBuilder gas profile (real ABI coding)", () => {
     // The bundler recomputes its PVG floor from the SUBMITTED signature length, while the
     // caller freezes PVG against the dummy. A cosigned master op signature is
     // abi.encode(uint8[] [0, 1], bytes[] [zkSignature, 65-byte cosigner signature]):
-    // 1120B with one proof (initial master key), 1760B with three (operational master key).
+    // 1376B with one proof (initial master key), 2528B with three (operational master key).
     // If the proof or signature shape ever changes, this must fail before a flow silently
     // under-declares.
     const vectors = loadVectors();
 
     it.each([
-      [1 as const, 1120, MASTER_OP_SIGNATURE_LENGTH.singleProof, vectors.outputs.signatureLength.initialMasterOp],
-      [3 as const, 1760, MASTER_OP_SIGNATURE_LENGTH.threeProofs, vectors.outputs.signatureLength.operationalMasterOp],
+      [1 as const, 1376, MASTER_OP_SIGNATURE_LENGTH.singleProof, vectors.outputs.signatureLength.initialMasterOp],
+      [3 as const, 2528, MASTER_OP_SIGNATURE_LENGTH.threeProofs, vectors.outputs.signatureLength.operationalMasterOp],
     ])("proofCount %i encodes to %iB", (proofCount, expectedBytes, constantBytes, fixtureBytes) => {
       const signature = createDummyMasterOpSignature(proofCount);
 
@@ -152,6 +152,26 @@ describe("ZkapBuilder gas profile (real ABI coding)", () => {
         expect(builder.getUserOp().signature).toBe(createDummyMasterOpSignature(proofCount));
       }
     );
+
+    it("the dummy autoFillUserOp installs when no signature is set is as long as a three-proof master op signature", async () => {
+      // No setSignature(): autoFillUserOp sizes its own dummy from the signer key types
+      // ([zk, cosigner] by default for a master op). A shorter dummy under-declares
+      // preVerificationGas against the real three-proof signature.
+      const builder = new ZkapBuilder(accountInfo);
+      builder.setSender(SENDER);
+      builder.setNonce("0x1");
+      builder.setUpdateMasterKeyCallData(ENCODED_MASTER_KEY);
+      await builder.autoFillUserOp();
+
+      expect(ethers.dataLength(builder.getUserOp().signature)).toBe(MASTER_OP_SIGNATURE_LENGTH.threeProofs);
+    });
+
+    it("the dummy for a zk-only op carries a zk part as long as a three-proof zk signature", async () => {
+      const builder = await build();
+
+      const [, keySignatures] = ethers.AbiCoder.defaultAbiCoder().decode(["uint8[]", "bytes[]"], builder.getUserOp().signature);
+      expect(ethers.dataLength(keySignatures[0])).toBe(ethers.dataLength(createDummyZkSignature(3)));
+    });
   });
 
   describe("applyBundlerPreVerificationGas", () => {
@@ -561,11 +581,11 @@ describe("ZkapBuilder gas profile (real ABI coding)", () => {
       expect((ZkapBuilder.UPDATE_KEYS_CALL_GAS * 100n) / measuredMin).toBe(percent);
     });
 
-    it("the single-proof dummy signature is 1,120 bytes, as the vector's account signature (independent of the form)", () => {
+    it("the single-proof dummy signature is 1,376 bytes, as the vector's account signature (independent of the form)", () => {
       const dummy = createDummyMasterOpSignature(1);
 
-      expect(ethers.dataLength(dummy)).toBe(1120);
-      expect(txVectors.outputs.messages[0].accountSignatureBytes).toBe(1120);
+      expect(ethers.dataLength(dummy)).toBe(1376);
+      expect(txVectors.outputs.messages[0].accountSignatureBytes).toBe(1376);
     });
 
     it("auto-filled preVerificationGas is larger for the master-copy form", async () => {

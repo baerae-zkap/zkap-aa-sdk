@@ -77,10 +77,28 @@ export const MASTER_OP_SIGNER_KEY_TYPES: readonly number[] = Object.freeze([
 ]);
 
 /**
+ * Words in one Groth16 proof over BLS12-381 as the verifier takes it:
+ * A.x, A.y, B.x.c0, B.x.c1, B.y.c0, B.y.c1, C.x, C.y, each base field element
+ * split into two uint256 words (hi = value >> 256, lo = value mod 2^256).
+ */
+export const ZK_PROOF_WORD_COUNT = 16;
+
+/**
+ * ABI types of a zk key signature:
+ * `abi.encode(uint256[6] sharedInputs, uint256[] jwtExpList, uint256[] partialRhsList, uint256[16][] proofs)`.
+ */
+export const ZK_SIGNATURE_TYPES: readonly string[] = Object.freeze([
+  "uint256[6]",
+  "uint256[]",
+  "uint256[]",
+  `uint256[${ZK_PROOF_WORD_COUNT}][]`,
+]);
+
+/**
  * Byte length of a full cosigned master op signature
  * (`abi.encode(uint8[] [0, 1], bytes[] [zkSignature, cosignerSignature])`):
  * one zk proof (initial master key) or three proofs (operational master key).
  * It is also the length of a cosigned account message signature (see `checkCosignedSignature`).
  */
 export const MASTER_OP_SIGNATURE_LENGTH: { readonly singleProof: number; readonly threeProofs: number } =
-  Object.freeze({ singleProof: 1120, threeProofs: 1760 });
+  Object.freeze({ singleProof: 1376, threeProofs: 2528 });

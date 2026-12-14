@@ -281,7 +281,7 @@ describe("master key vectors", () => {
   // Test 5 — the package fixture is the reviewed one.
   it("fixture file sha256 is pinned", () => {
     expect(ethers.sha256(readVectorsFile()).slice(2)).toBe(
-      "13b89bea35384d5c8932297aef4396ffaa67741bcabb1fa38ec10b88bdb2304e"
+      "e41744d5e3b9ddc37fdabc45ed5c84700bf7186af0d89d0e4313f3fb45509449"
     );
   });
 });

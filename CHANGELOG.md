@@ -5,7 +5,93 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0-rc.1] - 2026-12-14
+
+Release candidate for 0.4.0, published under the npm `next` dist-tag.
+Install it with the exact version: `npm install @baerae/zkap-aa@0.4.0-rc.1`.
+
+Moves the zk signature to the BLS12-381 ZKAP circuit and verifier.
+
+**Why:** the ZKAP zk verifier contracts now check Groth16 proofs over
+BLS12-381. A zk signature in the old BN254 layout no longer verifies, so
+the signer, the dummy signatures, the signature checks and the fixtures move
+to the new verifier ABI together.
+
+### Changed
+
+- **BREAKING:** the scalar field is BLS12-381's r. `sharedInputs`,
+  `jwtExpList`, `partialRhsList`, master key `anchor` and `hAudList` are
+  range-checked against it, and `sharedInputs[3]` is the signed hash mod r.
+- **BREAKING:** `ZkOidcSigner.setProofData` takes each proof as the
+  verifier's 16 uint256 words (A.x, A.y, B.x.c0, B.x.c1, B.y.c0, B.y.c1,
+  C.x, C.y, every coordinate as hi, lo), as decimal or `0x`-hex strings.
+  Each (hi, lo) pair must be below the BLS12-381 base field order; words
+  are no longer checked against r. The zk signature is
+  `abi.encode(uint256[6], uint256[], uint256[], uint256[16][])`.
+- **BREAKING:** `setProofData` takes every value as a string of decimal
+  digits, or of `0x` and at most 64 hex digits. `sharedInputs` now takes
+  hex too. `jwtExpList`, `partialRhsList` and the proof words used to take
+  whatever `BigInt()` parses: a `bigint`, a number, and strings such as
+  `0X1f`, `0b1`, ` 12` or the empty string are now rejected with
+  `SIGNER_PROOF_INVALID`. The signer keeps its own copy of every value, so
+  a change to the arrays after the call is not signed.
+- **BREAKING:** `MASTER_OP_SIGNATURE_LENGTH` is `{ singleProof: 1376,
+  threeProofs: 2528 }` (was 1120 / 1760); `createDummyZkSignature` and
+  `createDummyMasterOpSignature` emit 16-word proofs, and
+  `checkCosignedSignature` expects the new lengths and layout.
+- **BREAKING:** `ZkapProviderConfig` carries OAuth client IDs only. The
+  presets held BN254 Poseidon hashes that do not match the BLS12-381
+  circuit, so `ProviderEntry.hAud`, `ZkapProviderConfigOptions.hAudLists`
+  and `hAudLists1`, and `getHAud()`, `getHAudLists()` and `getHAudLists1()`
+  are removed. Compute `hAud` and `hAudList` with the ZKAP zk prover SDK
+  (`generateAudHash`).
+- **BREAKING:** `BN254_FR` is renamed `SNARK_SCALAR_FIELD` and
+  `padAndStrToFieldsBN254` is renamed `padAndStrToFields`. The function
+  returns the same values as before: a 31-byte limb is below both field
+  orders.
+- The dummy zk signature `autoFillUserOp()` installs when no signature is
+  set is 2,112 bytes (was 2,000), the length of a three-proof zk signature,
+  so `preVerificationGas` computed on it is not below the real one.
+- `AccountKeyBuilder.computeHAudList()` is deprecated. Its keccak256 value is
+  not the `hAudList` the circuit proves, so a zk key registered with it does
+  not verify a proof. The error `getEncodedZkOAuthRS256KeyInitData()` throws
+  for a missing `hAudList` no longer points to it.
+- `fixtures/master-key-cosign-vectors.json` was regenerated on a BLS12-381
+  deployment (new `hAudList`, anchors, keys, wallet address and signature
+  lengths).
+- `fixtures/birth-txkey-6492-vectors.json`: the zk part of every message
+  (`hSignUserOp`, `zkSignature`, `accountSignature`, `erc6492Signature`,
+  `validatorCallData`) was re-encoded for 16-word proofs. Its initial master
+  key is no longer the one in `master-key-cosign-vectors.json`. The
+  re-encoded stand-in is not accepted by any verifier, and `validatorResult`
+  is still the value read for the earlier encoding: compare encodings only.
+- CI: the release workflow publishes a release candidate (tag
+  `vX.Y.Z-rc.N`, version `x.y.z-rc.N`) under the npm `next` dist-tag;
+  `latest` stays on the last final release.
+
+### Removed
+
+- **BREAKING:** `AccountKeyBuilder.getEncodedZkOAuthRS256Key()` and the
+  `ZkOAuthRS256KeyInfo` type. They encoded a user-specific verifying key in
+  a BN254 layout (each G2 point as four words). The verifiers register a zk
+  key from `(n, k, hAudList, anchor)`, not from a verifying key, so nothing
+  replaces them. The parsers behind them (`commonVkParser`,
+  `userSpecificVkParser`, `userSpecificVkToStringArray`) are removed too;
+  they were not reachable from the package entry point.
+
+### Migration
+
+- Upgrade an app only after the BLS12-381 verifier is deployed on its chain
+  and its prover produces BLS12-381 proofs. Against a BN254 verifier every
+  zk signature from this version fails.
+- The verifier calls the EIP-2537 precompiles, so the chain must have them
+  (Prague).
+
+### Unchanged
+
+- Every gas budget constant, including the zk validation budgets (900,000 /
+  400,000), and the contract ABIs (the BLS12-381 verifier and directory
+  keep the same interface).
 
 ## [0.3.3] - 2026-11-28
 

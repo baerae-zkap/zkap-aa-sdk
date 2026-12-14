@@ -14,9 +14,7 @@ import {
   Secp256r1KeyInfo,
   WebAuthnKeyInfo,
   OAuthRS256KeyInfo,
-  ZkOAuthRS256KeyInfo,
 } from "../types/AccountKey";
-import crypto from "../utils/crypto";
 import { encodeWebAuthnKeyInitData } from "../utils/webauthnKey";
 import { AaOperationError, AaOperationErrorCode } from "../errors";
 /* Copied from @simplewebauthn/server/src/helpers/iso/isoCBOR.ts */
@@ -142,8 +140,12 @@ export class AccountKeyBuilder {
   }
 
   /**
-   * Computes the hAudList value from a list of OAuth audiences.
-   * Generates the value to pass to the ZkOAuthRS256KeyData.hAudList field.
+   * keccak256 of the ABI-encoded audience list.
+   *
+   * @deprecated This is not the `h_aud_list` the ZKAP zk circuit proves. The verifier compares
+   * the registered hAudList with the proof's Poseidon hash of the audience list, so a key
+   * registered with this value does not verify a proof from that circuit. Compute hAudList
+   * with the ZKAP zk prover SDK instead.
    *
    * @param audiences - Array of OAuth audience strings (e.g. ['https://example.com'])
    * @returns ABI-encoded keccak256 hash (uint256 hex string)
@@ -188,7 +190,7 @@ export class AccountKeyBuilder {
         operation: "get_encoded_zk_o_auth_rs256_key_init_data",
         message:
           "ZkOAuthRS256KeyData.hAudList is required and must be a non-zero value. " +
-          "Use AccountKeyBuilder.computeHAudList(audiences) to generate the correct value.",
+          "Compute it with the ZKAP zk prover SDK: the Poseidon hash of the audience list that the circuit proves.",
       });
     }
 
@@ -417,27 +419,6 @@ export class AccountKeyBuilder {
 
   getEncodedSecp256r1Key(pubkey: string): string {
     return this.getEncodedEcKey(pubkey);
-  }
-
-  getEncodedZkOAuthRS256Key(userSpecificVk: string[]): string {
-    if (userSpecificVk.length !== 16) {
-      throw new AaOperationError({
-        code: AaOperationErrorCode.CRYPTO_INVALID_LENGTH,
-        operation: "get_encoded_zk_o_auth_rs256_key",
-        message: "userSpecificVk must be 16 elements",
-      });
-    }
-
-    const userSpecificVkArray = crypto.userSpecificVkParser(userSpecificVk);
-
-    const abiCoder = ethers.AbiCoder.defaultAbiCoder();
-    const encoded = abiCoder.encode(
-      [
-        "tuple((uint256,uint256,uint256,uint256) g2mu, (uint256,uint256,uint256,uint256) g2muX, (uint256,uint256,uint256,uint256) g2muZ, (uint256,uint256,uint256,uint256) vacc)",
-      ],
-      [userSpecificVkArray]
-    );
-    return encoded;
   }
 
   getEncodedCommitment(commitment: string[]): string {
