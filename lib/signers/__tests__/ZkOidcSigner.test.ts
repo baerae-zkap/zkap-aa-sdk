@@ -177,15 +177,20 @@ describe('ZkOidcSigner', () => {
         expect(() => setProof(Array(16).fill('0x1f'))).not.toThrow();
       });
 
-      it('accepts a coordinate of p - 1 and rejects p with CRYPTO_FIELD_RANGE', () => {
-        const below = Array(16).fill('0');
-        [below[6], below[7]] = hiLo(BASE_FIELD - 1n);
-        expect(() => setProof(below)).not.toThrow();
+      it.each([0, 2, 4, 6, 8, 10, 12, 14])(
+        'accepts a coordinate of p - 1 and rejects p with CRYPTO_FIELD_RANGE (words %i and the next)',
+        (hi) => {
+          const below = Array(16).fill('0');
+          [below[hi], below[hi + 1]] = hiLo(BASE_FIELD - 1n);
+          expect(() => setProof(below)).not.toThrow();
 
-        const at = Array(16).fill('0');
-        [at[6], at[7]] = hiLo(BASE_FIELD);
-        expect(() => setProof(at)).toThrow(expect.objectContaining({ code: 'ZKAP_AA_OP_CRYPTO_FIELD_RANGE' }));
-      });
+          const at = Array(16).fill('0');
+          [at[hi], at[hi + 1]] = hiLo(BASE_FIELD);
+          expect(() => setProof(at)).toThrow(
+            expect.objectContaining({ code: 'ZKAP_AA_OP_CRYPTO_FIELD_RANGE', operation: 'set_proof_data' })
+          );
+        }
+      );
 
       it.each([
         ['2^256', (1n << 256n).toString()],
@@ -193,11 +198,99 @@ describe('ZkOidcSigner', () => {
         ['empty', ''],
         ['hex without 0x', 'ff'],
         ['spaces', ' 1'],
+        ['hex of 65 digits', '0x' + '0'.repeat(65)],
+        ['0X prefix', '0X1f'],
       ])('rejects a word that is not a uint256 string (%s) with SIGNER_PROOF_INVALID', (_name, word) => {
         const proof = Array(16).fill('0');
         proof[5] = word;
         expect(() => setProof(proof)).toThrow(expect.objectContaining({ code: 'ZKAP_AA_OP_SIGNER_PROOF_INVALID' }));
       });
+    });
+
+    describe('values that are not strings', () => {
+      const valid = () => ({
+        sharedInputs: Array(6).fill('0') as unknown[],
+        jwtExpList: ['1700000000'] as unknown[],
+        partialRhsList: ['100'] as unknown[],
+        proofs: [Array(16).fill('0')] as unknown[][],
+      });
+      const set = (data: ReturnType<typeof valid>) => new ZkOidcSigner().setProofData(data as any);
+      const invalid = expect.objectContaining({ code: 'ZKAP_AA_OP_SIGNER_PROOF_INVALID', operation: 'set_proof_data' });
+
+      it.each([
+        ['a bigint', 7n],
+        ['a number', 7],
+        ['null', null],
+        ['undefined', undefined],
+        ['an object', {}],
+      ])('rejects %s in each list with SIGNER_PROOF_INVALID (an AaOperationError, not a TypeError)', (_name, value) => {
+        const shared = valid();
+        shared.sharedInputs[2] = value;
+        expect(() => set(shared)).toThrow(invalid);
+
+        const jwtExp = valid();
+        jwtExp.jwtExpList[0] = value;
+        expect(() => set(jwtExp)).toThrow(invalid);
+
+        const partialRhs = valid();
+        partialRhs.partialRhsList[0] = value;
+        expect(() => set(partialRhs)).toThrow(invalid);
+
+        const proofWord = valid();
+        proofWord.proofs[0][9] = value;
+        expect(() => set(proofWord)).toThrow(invalid);
+      });
+
+      it.each([
+        ['null', null],
+        ['undefined', undefined],
+        ['a string', 'proof'],
+      ])('rejects %s in place of the data object with SIGNER_PROOF_INVALID', (_name, data) => {
+        expect(() => new ZkOidcSigner().setProofData(data as any)).toThrow(invalid);
+      });
+
+      it('rejects a hole in a sparse array instead of skipping it', () => {
+        const shared = valid();
+        delete shared.sharedInputs[4];
+        expect(() => set(shared)).toThrow(invalid);
+
+        const jwtExp = valid();
+        jwtExp.jwtExpList = new Array(1);
+        expect(() => set(jwtExp)).toThrow(invalid);
+
+        const partialRhs = valid();
+        partialRhs.partialRhsList = new Array(1);
+        expect(() => set(partialRhs)).toThrow(invalid);
+
+        const proofWord = valid();
+        delete proofWord.proofs[0][15];
+        expect(() => set(proofWord)).toThrow(invalid);
+
+        const proofs = valid();
+        proofs.proofs = new Array(1);
+        expect(() => set(proofs)).toThrow(invalid);
+      });
+    });
+
+    it('accepts public inputs of r - 1 and rejects r with CRYPTO_FIELD_RANGE in every list', () => {
+      const max = (SNARK_SCALAR_FIELD - 1n).toString();
+      const outOfRange = SNARK_SCALAR_FIELD.toString();
+      const data = (value: string) => ({
+        sharedInputs: Array(6).fill(value),
+        jwtExpList: [value],
+        partialRhsList: [value],
+        proofs: [Array(16).fill('0')],
+      });
+      expect(() => new ZkOidcSigner().setProofData(data(max))).not.toThrow();
+
+      const rangeError = expect.objectContaining({ code: 'ZKAP_AA_OP_CRYPTO_FIELD_RANGE', operation: 'set_proof_data' });
+      for (let i = 0; i < 6; i++) {
+        const shared = data(max);
+        shared.sharedInputs[i] = outOfRange;
+        expect(() => new ZkOidcSigner().setProofData(shared)).toThrow(rangeError);
+      }
+      expect(() => new ZkOidcSigner().setProofData({ ...data(max), jwtExpList: [outOfRange] })).toThrow(rangeError);
+      expect(() => new ZkOidcSigner().setProofData({ ...data(max), partialRhsList: [outOfRange] })).toThrow(rangeError);
     });
 
     it('should throw when sharedInputs element is out of BLS12-381 scalar field range', () => {
@@ -344,6 +437,31 @@ describe('ZkOidcSigner', () => {
       const b = new ZkOidcSigner();
       b.setProofData(hexed);
       expect(await b.signUserOpHash(userOpHash)).toEqual(await a.signUserOpHash(userOpHash));
+    });
+
+    it("signs the values given to setProofData, not later changes to the caller's arrays", async () => {
+      const userOpHash = ethers.keccak256(ethers.toUtf8Bytes('copied-inputs'));
+      const make = () => ({
+        sharedInputs: ['11', '22', '33', computeHSignUserOp(userOpHash), '44', '55'],
+        jwtExpList: ['1700000000'],
+        partialRhsList: ['100'],
+        proofs: [Array(16).fill('0').map((_, i) => `${i}`)],
+      });
+
+      const untouched = new ZkOidcSigner();
+      untouched.setProofData(make());
+
+      const data = make();
+      const signer = new ZkOidcSigner();
+      signer.setProofData(data);
+      data.sharedInputs[0] = '999';
+      data.jwtExpList[0] = '1';
+      data.partialRhsList[0] = 'not a number';
+      data.proofs[0][0] = (1n << 255n).toString(); // with words[1], a coordinate above p
+      data.proofs[0][5] = 'not a number';
+      data.proofs.push(Array(16).fill('0')); // a second proof without its jwtExp / partialRhs
+
+      expect(await signer.signUserOpHash(userOpHash)).toEqual(await untouched.signUserOpHash(userOpHash));
     });
 
     it('should produce consistent signatures for same userOpHash', async () => {

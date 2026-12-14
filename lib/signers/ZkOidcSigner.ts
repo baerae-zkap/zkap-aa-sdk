@@ -11,39 +11,53 @@ const BLS12_381_BASE_FIELD =
 /** A uint256 as decimal or 0x-hex, the two forms the proving SDKs return. */
 const UINT_STRING = /^(0x[0-9a-fA-F]{1,64}|\d+)$/;
 
+/** How a rejected value reads in an error message. Never throws (JSON.stringify does for a bigint). */
+function describeValue(value: unknown): string {
+  if (typeof value === "string") return JSON.stringify(value);
+  return value === null ? "null" : `a value of type ${typeof value}`;
+}
+
 /** One public input: a decimal or 0x-hex string below the BLS12-381 scalar field order. */
-function parseScalarField(value: string, label: string): bigint {
+function parseScalarField(value: unknown, label: string): bigint {
   if (typeof value !== "string" || !UINT_STRING.test(value)) {
     throw new AaOperationError({
       code: AaOperationErrorCode.SIGNER_PROOF_INVALID,
       operation: "set_proof_data",
-      message: `setProofData: ${label} must be a decimal or 0x-hex string, got ${JSON.stringify(value)}`,
+      message: `setProofData: ${label} must be a decimal or 0x-hex string, got ${describeValue(value)}`,
     });
   }
   const val = BigInt(value);
   if (val >= SNARK_SCALAR_FIELD) {
     throw new AaOperationError({
       code: AaOperationErrorCode.CRYPTO_FIELD_RANGE,
-      operation: "validate_scalar_field",
+      operation: "set_proof_data",
       message: `${label} is out of BLS12-381 scalar field range: ${value}`,
     });
   }
   return val;
 }
 
-/** Checks one proof: 16 uint256 words whose (hi, lo) pairs are base field elements. */
-function validateProofWords(words: string[], label: string): void {
-  for (let j = 0; j < words.length; j++) {
-    if (typeof words[j] !== "string" || !UINT_STRING.test(words[j]) || BigInt(words[j]) >= 1n << 256n) {
+/** Every element of a public input list, by index: a hole in a sparse array is rejected, not skipped. */
+function parseScalarList(list: readonly unknown[], label: string): bigint[] {
+  return Array.from({ length: list.length }, (_, i) => parseScalarField(list[i], `${label}[${i}]`));
+}
+
+/** One proof: 16 uint256 words whose (hi, lo) pairs are base field elements. Returns the words. */
+function parseProofWords(words: readonly unknown[], label: string): bigint[] {
+  const parsed: bigint[] = [];
+  for (let j = 0; j < ZK_PROOF_WORD_COUNT; j++) {
+    const word = words[j];
+    if (typeof word !== "string" || !UINT_STRING.test(word) || BigInt(word) >= 1n << 256n) {
       throw new AaOperationError({
         code: AaOperationErrorCode.SIGNER_PROOF_INVALID,
         operation: "set_proof_data",
-        message: `setProofData: ${label}[${j}] must be a uint256 as a decimal or 0x-hex string, got ${JSON.stringify(words[j])}`,
+        message: `setProofData: ${label}[${j}] must be a uint256 as a decimal or 0x-hex string, got ${describeValue(word)}`,
       });
     }
+    parsed.push(BigInt(word));
   }
-  for (let j = 0; j < words.length; j += 2) {
-    if ((BigInt(words[j]) << 256n) + BigInt(words[j + 1]) >= BLS12_381_BASE_FIELD) {
+  for (let j = 0; j < ZK_PROOF_WORD_COUNT; j += 2) {
+    if ((parsed[j] << 256n) + parsed[j + 1] >= BLS12_381_BASE_FIELD) {
       throw new AaOperationError({
         code: AaOperationErrorCode.CRYPTO_FIELD_RANGE,
         operation: "set_proof_data",
@@ -51,6 +65,7 @@ function validateProofWords(words: string[], label: string): void {
       });
     }
   }
+  return parsed;
 }
 
 export class ZkOidcSigner implements IUserOpSigner {
@@ -58,12 +73,14 @@ export class ZkOidcSigner implements IUserOpSigner {
   private sharedInputs: bigint[] | undefined;
   private jwtExpList: bigint[] | undefined;
   private partialRhsList: bigint[] | undefined;
-  private proofs: string[][] | undefined;
+  private proofs: bigint[][] | undefined;
 
   /**
    * Sets ZK proof data.
    * Public inputs and proof words are decimal or 0x-hex strings, so the proving SDK's
-   * output can be passed as it is.
+   * output can be passed as it is. Any other type (a bigint, a number) is rejected with
+   * `SIGNER_PROOF_INVALID`. The values are copied: changing `data` afterwards does not
+   * change what `signUserOpHash` signs.
    * @param data.sharedInputs - Array of 6 elements
    *   - [0] hanchor: Anchor hash
    *   - [1] h_ctx: Context hash
@@ -85,6 +102,13 @@ export class ZkOidcSigner implements IUserOpSigner {
     partialRhsList: string[];
     proofs: string[][];
   }): void {
+    if (data === null || typeof data !== "object") {
+      throw new AaOperationError({
+        code: AaOperationErrorCode.SIGNER_PROOF_INVALID,
+        operation: "set_proof_data",
+        message: `setProofData: data must be an object, got ${describeValue(data)}`,
+      });
+    }
     if (!Array.isArray(data.sharedInputs) || data.sharedInputs.length !== 6) {
       throw new AaOperationError({
         code: AaOperationErrorCode.SIGNER_PROOF_INVALID,
@@ -92,7 +116,7 @@ export class ZkOidcSigner implements IUserOpSigner {
         message: `setProofData: sharedInputs must be an array of 6 elements, got ${data.sharedInputs?.length}`,
       });
     }
-    const sharedInputs = data.sharedInputs.map((v, i) => parseScalarField(v, `sharedInputs[${i}]`));
+    const sharedInputs = parseScalarList(data.sharedInputs, "sharedInputs");
     if (!Array.isArray(data.jwtExpList)) {
       throw new AaOperationError({
         code: AaOperationErrorCode.SIGNER_PROOF_INVALID,
@@ -137,15 +161,16 @@ export class ZkOidcSigner implements IUserOpSigner {
         });
       }
     }
-    const jwtExpList = data.jwtExpList.map((v, i) => parseScalarField(v, `jwtExpList[${i}]`));
-    const partialRhsList = data.partialRhsList.map((v, i) => parseScalarField(v, `partialRhsList[${i}]`));
+    const jwtExpList = parseScalarList(data.jwtExpList, "jwtExpList");
+    const partialRhsList = parseScalarList(data.partialRhsList, "partialRhsList");
+    const proofs: bigint[][] = [];
     for (let i = 0; i < data.proofs.length; i++) {
-      validateProofWords(data.proofs[i], `proofs[${i}]`);
+      proofs.push(parseProofWords(data.proofs[i], `proofs[${i}]`));
     }
     this.sharedInputs = sharedInputs;
     this.jwtExpList = jwtExpList;
     this.partialRhsList = partialRhsList;
-    this.proofs = data.proofs;
+    this.proofs = proofs;
   }
 
   /**
