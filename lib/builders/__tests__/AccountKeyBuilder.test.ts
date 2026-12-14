@@ -5,19 +5,6 @@
  * Tests for encoding and decoding of various key types
  */
 
-// Mock crypto module before imports
-jest.mock('../../utils/crypto', () => ({
-  __esModule: true,
-  default: {
-    userSpecificVkParser: jest.fn().mockReturnValue([
-      [BigInt(1), BigInt(2), BigInt(3), BigInt(4)],
-      [BigInt(5), BigInt(6), BigInt(7), BigInt(8)],
-      [BigInt(9), BigInt(10), BigInt(11), BigInt(12)],
-      [BigInt(13), BigInt(14), BigInt(15), BigInt(16)],
-    ]),
-  },
-}));
-
 // Mock tiny-cbor
 jest.mock('@levischuck/tiny-cbor', () => ({
   decodePartialCBOR: jest.fn().mockImplementation((input) => {
@@ -261,35 +248,6 @@ describe('AccountKeyBuilder', () => {
 
       expect(() => builder.getEncodedSecp256r1Key(pubkey)).toThrow(
         'Invalid public key: x and y coordinates must be non-zero'
-      );
-    });
-  });
-
-  describe('getEncodedZkOAuthRS256Key', () => {
-    it('should encode ZkOAuth RS256 key with 16 elements', () => {
-      const builder = new AccountKeyBuilder();
-      const userSpecificVk = Array(16).fill('123456789');
-
-      const encoded = builder.getEncodedZkOAuthRS256Key(userSpecificVk);
-
-      expect(encoded).toMatch(/^0x/);
-    });
-
-    it('should throw when userSpecificVk is not 16 elements', () => {
-      const builder = new AccountKeyBuilder();
-      const userSpecificVk = Array(10).fill('123456789');
-
-      expect(() => builder.getEncodedZkOAuthRS256Key(userSpecificVk)).toThrow(
-        'userSpecificVk must be 16 elements'
-      );
-    });
-
-    it('should throw when userSpecificVk has wrong length', () => {
-      const builder = new AccountKeyBuilder();
-      const userSpecificVk = Array(20).fill('123456789');
-
-      expect(() => builder.getEncodedZkOAuthRS256Key(userSpecificVk)).toThrow(
-        'userSpecificVk must be 16 elements'
       );
     });
   });

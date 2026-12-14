@@ -219,32 +219,6 @@ const K = [
   0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
-function commonVkParser(
-  commonVk: string[]
-): [string[][], string, string, string, string] {
-  const g1Generator = [commonVk[0], commonVk[1]];
-  const g2Generator = [commonVk[3], commonVk[2], commonVk[5], commonVk[4]];
-  const g2X = [commonVk[7], commonVk[6], commonVk[9], commonVk[8]];
-  const g1Z = [commonVk[10], commonVk[11]];
-  const g2Z = [commonVk[13], commonVk[12], commonVk[15], commonVk[14]];
-
-  const pairingVk = [g1Generator, g2Generator, g2X, g1Z, g2Z];
-
-  const n = commonVk[16];
-  const m0 = commonVk[17];
-  const sigma = commonVk[18];
-  const omega = commonVk[19];
-
-  const verifyingKeyBase: [string[][], string, string, string, string] = [
-    pairingVk,
-    n,
-    m0,
-    sigma,
-    omega,
-  ];
-  return verifyingKeyBase;
-}
-
 function getSignedMessageHash(message: string): string {
   const signedMessage = ethers.keccak256(
     ethers.concat([
@@ -254,94 +228,6 @@ function getSignedMessageHash(message: string): string {
   );
 
   return signedMessage;
-}
-
-function userSpecificVkParser(userVk: string[] | bigint[]): bigint[][] {
-  if (userVk.length !== 16) {
-    throw new AaOperationError({
-      code: AaOperationErrorCode.CRYPTO_INVALID_LENGTH,
-      operation: "user_specific_vk_parser",
-      message: "userVk length must be 16",
-    });
-  }
-
-  const g2Mu = [
-    BigInt(userVk[1].toString()),
-    BigInt(userVk[0].toString()),
-    BigInt(userVk[3].toString()),
-    BigInt(userVk[2].toString()),
-  ];
-
-  const g2MuX = [
-    BigInt(userVk[5].toString()),
-    BigInt(userVk[4].toString()),
-    BigInt(userVk[7].toString()),
-    BigInt(userVk[6].toString()),
-  ];
-
-  const g2MuZ = [
-    BigInt(userVk[9].toString()),
-    BigInt(userVk[8].toString()),
-    BigInt(userVk[11].toString()),
-    BigInt(userVk[10].toString()),
-  ];
-
-  const vAcc = [
-    BigInt(userVk[13].toString()),
-    BigInt(userVk[12].toString()),
-    BigInt(userVk[15].toString()),
-    BigInt(userVk[14].toString()),
-  ];
-
-  const userSpecificVk = [g2Mu, g2MuX, g2MuZ, vAcc];
-
-  return userSpecificVk;
-}
-
-function userSpecificVkToStringArray(userSpecificVk: bigint[][]): string[] {
-  if (userSpecificVk.length !== 4) {
-    throw new AaOperationError({
-      code: AaOperationErrorCode.CRYPTO_INVALID_LENGTH,
-      operation: "user_specific_vk_to_string_array",
-      message: "userSpecificVk must have 4 elements",
-    });
-  }
-
-  const [g2Mu, g2MuX, g2MuZ, vAcc] = userSpecificVk;
-
-  // Verify each array has exactly 4 elements
-  if (
-    g2Mu.length !== 4 ||
-    g2MuX.length !== 4 ||
-    g2MuZ.length !== 4 ||
-    vAcc.length !== 4
-  ) {
-    throw new AaOperationError({
-      code: AaOperationErrorCode.CRYPTO_INVALID_LENGTH,
-      operation: "user_specific_vk_to_string_array",
-      message: "Each element in userSpecificVk must have 4 elements",
-    });
-  }
-
-  // Rearrange back to original order
-  return [
-    g2Mu[1].toString(),
-    g2Mu[0].toString(),
-    g2Mu[3].toString(),
-    g2Mu[2].toString(),
-    g2MuX[1].toString(),
-    g2MuX[0].toString(),
-    g2MuX[3].toString(),
-    g2MuX[2].toString(),
-    g2MuZ[1].toString(),
-    g2MuZ[0].toString(),
-    g2MuZ[3].toString(),
-    g2MuZ[2].toString(),
-    vAcc[1].toString(),
-    vAcc[0].toString(),
-    vAcc[3].toString(),
-    vAcc[2].toString(),
-  ];
 }
 
 /**
@@ -459,9 +345,6 @@ export default {
   sha256BlockCompress,
   getOutOfCircuitHashSegment,
   Utf8ToUint8Array,
-  commonVkParser,
-  userSpecificVkParser,
-  userSpecificVkToStringArray,
   getSignedMessageHash,
   formattingModulorN,
   padAndStrToFields,

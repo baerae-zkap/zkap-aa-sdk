@@ -36,6 +36,10 @@ to the new verifier ABI together.
   are removed. Compute `hAud` and `hAudList` with the ZKAP zk prover SDK.
 - **BREAKING:** `BN254_FR` is renamed `SNARK_SCALAR_FIELD` and
   `padAndStrToFieldsBN254` is renamed `padAndStrToFields`.
+- `AccountKeyBuilder.computeHAudList()` is deprecated. Its keccak256 value is
+  not the `hAudList` the circuit proves, so a zk key registered with it does
+  not verify a proof. The error `getEncodedZkOAuthRS256KeyInitData()` throws
+  for a missing `hAudList` no longer points to it.
 - `fixtures/master-key-cosign-vectors.json` was regenerated on a BLS12-381
   deployment (new `hAudList`, anchors, keys, wallet address and signature
   lengths).
@@ -43,6 +47,16 @@ to the new verifier ABI together.
   (`hSignUserOp`, `zkSignature`, `accountSignature`, `erc6492Signature`,
   `validatorCallData`) was re-encoded for 16-word proofs. Its initial master
   key is no longer the one in `master-key-cosign-vectors.json`.
+
+### Removed
+
+- **BREAKING:** `AccountKeyBuilder.getEncodedZkOAuthRS256Key()` and the
+  `ZkOAuthRS256KeyInfo` type. They encoded a user-specific verifying key in
+  a BN254 layout (each G2 point as four words). The verifiers register a zk
+  key from `(n, k, hAudList, anchor)`, not from a verifying key, so nothing
+  replaces them. The parsers behind them (`commonVkParser`,
+  `userSpecificVkParser`, `userSpecificVkToStringArray`) are removed too;
+  they were not reachable from the package entry point.
 
 ### Unchanged
 

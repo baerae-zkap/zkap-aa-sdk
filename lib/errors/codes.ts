@@ -125,7 +125,7 @@ export const AaOperationErrorCode = {
 
   // CRYPTO — low-level cryptographic validation
   CRYPTO_FIELD_RANGE:            "ZKAP_AA_OP_CRYPTO_FIELD_RANGE",       // BLS12-381 scalar / base field range
-  CRYPTO_INVALID_LENGTH:         "ZKAP_AA_OP_CRYPTO_INVALID_LENGTH",    // byte-length multiple, vk length
+  CRYPTO_INVALID_LENGTH:         "ZKAP_AA_OP_CRYPTO_INVALID_LENGTH",    // byte-length multiple
   CRYPTO_CLAIM_NOT_FOUND:        "ZKAP_AA_OP_CRYPTO_CLAIM_NOT_FOUND",   // JWT payload claim/offset not found
 
   // SIGNER — authentication / proof / key material

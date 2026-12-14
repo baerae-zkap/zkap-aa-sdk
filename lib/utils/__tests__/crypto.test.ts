@@ -11,9 +11,6 @@
  * - sha256BlockCompress: SHA256 partial update (block compression for ZK circuits)
  * - getOutOfCircuitHashSegment: extracts the hash segment from a JWT
  * - Utf8ToUint8Array: UTF8 → Uint8Array
- * - commonVkParser: common VK parser
- * - userSpecificVkParser: user-specific VK parser
- * - userSpecificVkToStringArray: converts VK to string array
  * - getSignedMessageHash: Ethereum signed message hash
  */
 
@@ -260,113 +257,6 @@ describe('crypto', () => {
       const result2 = cryptoUtils.sha256BlockCompress(data);
 
       expect(result1).toEqual(result2);
-    });
-  });
-
-  describe('cryptoUtils.commonVkParser', () => {
-    it('should parse 20-element verifying key', () => {
-      const vk = Array(20).fill('0').map((_, i) => `${i}`);
-      const result = cryptoUtils.commonVkParser(vk);
-
-      expect(Array.isArray(result)).toBe(true);
-      expect(result.length).toBe(5);
-
-      const [pairingVk, n, m0, sigma, omega] = result;
-      expect(pairingVk.length).toBe(5); // g1Gen, g2Gen, g2X, g1Z, g2Z
-      expect(n).toBe('16');
-      expect(m0).toBe('17');
-      expect(sigma).toBe('18');
-      expect(omega).toBe('19');
-    });
-
-    it('should correctly reorder elements for pairing', () => {
-      const vk = Array(20).fill('0').map((_, i) => `elem${i}`);
-      const [pairingVk] = cryptoUtils.commonVkParser(vk);
-
-      // g1Generator should be [vk[0], vk[1]]
-      expect(pairingVk[0]).toEqual(['elem0', 'elem1']);
-
-      // g2Generator should be [vk[3], vk[2], vk[5], vk[4]] (swapped pairs)
-      expect(pairingVk[1]).toEqual(['elem3', 'elem2', 'elem5', 'elem4']);
-    });
-  });
-
-  describe('cryptoUtils.userSpecificVkParser', () => {
-    it('should parse 16-element user VK with strings', () => {
-      const userVk = Array(16).fill('0').map((_, i) => `${i * 100}`);
-      const result = cryptoUtils.userSpecificVkParser(userVk);
-
-      expect(result.length).toBe(4); // g2Mu, g2MuX, g2MuZ, vAcc
-      expect(result[0].length).toBe(4);
-      expect(typeof result[0][0]).toBe('bigint');
-    });
-
-    it('should parse 16-element user VK with BigInts', () => {
-      const userVk = Array(16).fill(0n).map((_, i) => BigInt(i * 100));
-      const result = cryptoUtils.userSpecificVkParser(userVk);
-
-      expect(result.length).toBe(4);
-      expect(typeof result[0][0]).toBe('bigint');
-    });
-
-    it('should throw for wrong length input', () => {
-      const userVk = Array(15).fill('0');
-
-      expect(() => cryptoUtils.userSpecificVkParser(userVk)).toThrow('userVk length must be 16');
-    });
-
-    it('should correctly reorder elements', () => {
-      const userVk = Array(16).fill('0').map((_, i) => `${i}`);
-      const result = cryptoUtils.userSpecificVkParser(userVk);
-
-      // g2Mu should be [vk[1], vk[0], vk[3], vk[2]] (swapped pairs)
-      expect(result[0]).toEqual([1n, 0n, 3n, 2n]);
-    });
-  });
-
-  describe('cryptoUtils.userSpecificVkToStringArray', () => {
-    it('should convert userSpecificVk back to string array', () => {
-      const input: bigint[][] = [
-        [1n, 2n, 3n, 4n],
-        [5n, 6n, 7n, 8n],
-        [9n, 10n, 11n, 12n],
-        [13n, 14n, 15n, 16n],
-      ];
-      const result = cryptoUtils.userSpecificVkToStringArray(input);
-
-      expect(Array.isArray(result)).toBe(true);
-      expect(result.length).toBe(16);
-      expect(result.every(item => typeof item === 'string')).toBe(true);
-    });
-
-    it('should throw for wrong outer length', () => {
-      const input: bigint[][] = [
-        [1n, 2n, 3n, 4n],
-        [5n, 6n, 7n, 8n],
-        [9n, 10n, 11n, 12n],
-      ];
-
-      expect(() => cryptoUtils.userSpecificVkToStringArray(input)).toThrow('userSpecificVk must have 4 elements');
-    });
-
-    it('should throw for wrong inner length', () => {
-      const input: bigint[][] = [
-        [1n, 2n, 3n], // wrong length
-        [5n, 6n, 7n, 8n],
-        [9n, 10n, 11n, 12n],
-        [13n, 14n, 15n, 16n],
-      ];
-
-      expect(() => cryptoUtils.userSpecificVkToStringArray(input)).toThrow('Each element in userSpecificVk must have 4 elements');
-    });
-
-    it('should roundtrip with userSpecificVkParser', () => {
-      const original = Array(16).fill('0').map((_, i) => `${i * 1000}`);
-      const parsed = cryptoUtils.userSpecificVkParser(original);
-      const backToString = cryptoUtils.userSpecificVkToStringArray(parsed);
-
-      // Should be same values but possibly reordered
-      expect(backToString.length).toBe(16);
     });
   });
 
