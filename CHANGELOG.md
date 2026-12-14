@@ -25,6 +25,13 @@ to the new verifier ABI together.
   Each (hi, lo) pair must be below the BLS12-381 base field order; words
   are no longer checked against r. The zk signature is
   `abi.encode(uint256[6], uint256[], uint256[], uint256[16][])`.
+- **BREAKING:** `setProofData` takes every value as a string of decimal
+  digits, or of `0x` and at most 64 hex digits. `sharedInputs` now takes
+  hex too. `jwtExpList`, `partialRhsList` and the proof words used to take
+  whatever `BigInt()` parses: a `bigint`, a number, and strings such as
+  `0X1f`, `0b1`, ` 12` or the empty string are now rejected with
+  `SIGNER_PROOF_INVALID`. The signer keeps its own copy of every value, so
+  a change to the arrays after the call is not signed.
 - **BREAKING:** `MASTER_OP_SIGNATURE_LENGTH` is `{ singleProof: 1376,
   threeProofs: 2528 }` (was 1120 / 1760); `createDummyZkSignature` and
   `createDummyMasterOpSignature` emit 16-word proofs, and
@@ -33,9 +40,15 @@ to the new verifier ABI together.
   presets held BN254 Poseidon hashes that do not match the BLS12-381
   circuit, so `ProviderEntry.hAud`, `ZkapProviderConfigOptions.hAudLists`
   and `hAudLists1`, and `getHAud()`, `getHAudLists()` and `getHAudLists1()`
-  are removed. Compute `hAud` and `hAudList` with the ZKAP zk prover SDK.
+  are removed. Compute `hAud` and `hAudList` with the ZKAP zk prover SDK
+  (`generateAudHash`).
 - **BREAKING:** `BN254_FR` is renamed `SNARK_SCALAR_FIELD` and
-  `padAndStrToFieldsBN254` is renamed `padAndStrToFields`.
+  `padAndStrToFieldsBN254` is renamed `padAndStrToFields`. The function
+  returns the same values as before: a 31-byte limb is below both field
+  orders.
+- The dummy zk signature `autoFillUserOp()` installs when no signature is
+  set is 2,112 bytes (was 2,000), the length of a three-proof zk signature,
+  so `preVerificationGas` computed on it is not below the real one.
 - `AccountKeyBuilder.computeHAudList()` is deprecated. Its keccak256 value is
   not the `hAudList` the circuit proves, so a zk key registered with it does
   not verify a proof. The error `getEncodedZkOAuthRS256KeyInitData()` throws
@@ -46,7 +59,9 @@ to the new verifier ABI together.
 - `fixtures/birth-txkey-6492-vectors.json`: the zk part of every message
   (`hSignUserOp`, `zkSignature`, `accountSignature`, `erc6492Signature`,
   `validatorCallData`) was re-encoded for 16-word proofs. Its initial master
-  key is no longer the one in `master-key-cosign-vectors.json`.
+  key is no longer the one in `master-key-cosign-vectors.json`. The
+  re-encoded stand-in is not accepted by any verifier, and `validatorResult`
+  is still the value read for the earlier encoding: compare encodings only.
 
 ### Removed
 
@@ -58,9 +73,17 @@ to the new verifier ABI together.
   `userSpecificVkParser`, `userSpecificVkToStringArray`) are removed too;
   they were not reachable from the package entry point.
 
+### Migration
+
+- Upgrade an app only after the BLS12-381 verifier is deployed on its chain
+  and its prover produces BLS12-381 proofs. Against a BN254 verifier every
+  zk signature from this version fails.
+- The verifier calls the EIP-2537 precompiles, so the chain must have them
+  (Prague).
+
 ### Unchanged
 
-- Every gas constant, including the zk validation budgets (900,000 /
+- Every gas budget constant, including the zk validation budgets (900,000 /
   400,000), and the contract ABIs (the BLS12-381 verifier and directory
   keep the same interface).
 

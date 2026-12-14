@@ -243,12 +243,15 @@ signer.destroy();
 
 `signUserOpHash` signs any 32-byte hash the proof is bound to — also the `digest` of an account message (see [Account message signatures](#account-message-signatures-erc-1271--erc-6492)). One signature does not serve both a UserOperation and a message: they sign different hashes.
 
-`sharedInputs` are decimal strings; they, `jwtExpList` and `partialRhsList` are
-range-checked against the BLS12-381 scalar field. Proof words are decimal or
-`0x`-hex uint256 strings, and each (hi, lo) pair must be below the BLS12-381 base
-field order. A malformed proof throws `AaOperationError` (`SIGNER_PROOF_INVALID`,
-or `CRYPTO_FIELD_RANGE` for a value out of range) rather than producing an
-unusable signature.
+Every value is a string: decimal digits, or `0x` and at most 64 hex digits. A
+`bigint` or a number is rejected. `sharedInputs`, `jwtExpList` and
+`partialRhsList` are range-checked against the BLS12-381 scalar field. Proof
+words are uint256, and each (hi, lo) pair must be below the BLS12-381 base field
+order. A malformed proof throws `AaOperationError` rather than producing an
+unusable signature: `CRYPTO_FIELD_RANGE` for a well-formed public input or
+coordinate at or above its field order, `SIGNER_PROOF_INVALID` for anything
+else. The signer keeps its own copy of the values, so changing the arrays after
+`setProofData` does not change what is signed.
 
 ## Batch transactions
 
@@ -717,7 +720,7 @@ for (const [i, m] of forms.outputs.messages.entries()) {
 - `outputs.birthState` — the master and tx key state read right after deploying the `"master"` form, and the empty form's tx key count and threshold.
 - `outputs.validator` — keccak256 and byte length of the validator bytecode, and the 32-byte ERC-6492 magic suffix.
 - `outputs.messages[]` — per message, for the `"master"`-form account: `hash`, `digest`, `zkSignature`, `cosignSignature`, `accountSignature` (and its byte length), `erc6492Signature`, `validatorCallData` and `validatorResult`.
-- The values were made with fixed, publicly known test keys. The zk part of every signature is a stand-in accepted only by a test double of the Groth16 verifier — not a real proof. `validatorResult` is the result on that test chain for the earlier `uint256[8]` proof encoding (the zk part was re-encoded for `uint256[16]` proofs afterwards) and does not reproduce on a real chain. The initial master key is not the one in `master-key-cosign-vectors.json`; only `salt` and `contracts` are shared. Compare encodings only.
+- The values were made with fixed, publicly known test keys. The zk part of every signature is a stand-in — not a real proof of these messages, and not accepted by any verifier: its proof words are a BLS12-381 proof made for other public inputs. `validatorResult` is the value read on a test chain for the earlier `uint256[8]` proof encoding, whose stand-in that chain's test double of the Groth16 verifier accepted; the zk part was re-encoded for `uint256[16]` proofs afterwards and not run on chain again, so it is not a result for these bytes. The initial master key is not the one in `master-key-cosign-vectors.json`; only `salt` and `contracts` are shared. Compare encodings only.
 
 `siwe-message-vectors.json`:
 

@@ -133,7 +133,7 @@ describe("initial tx key vectors", () => {
 
   it("fixture file sha256 is pinned", () => {
     expect(ethers.sha256(readInitialTxKeyVectorsFile()).slice(2)).toBe(
-      "1bdf9983d014e3917d054adf5b294b6286e96e80348ec2923b50fed16f5458d2"
+      "013b92fbe243ed52fd54de82019e2e1dcf0fc5c76d948a78829cd8bebd8f7ed6"
     );
   });
 });
