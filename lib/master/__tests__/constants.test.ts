@@ -27,7 +27,7 @@ describe("master key constants", () => {
       PrimitiveAccountKeyTypes.keyZkOAuthRS256,
       PrimitiveAccountKeyTypes.keyAddress,
     ]);
-    expect(MASTER_OP_SIGNATURE_LENGTH).toEqual({ singleProof: 1120, threeProofs: 1760 });
+    expect(MASTER_OP_SIGNATURE_LENGTH).toEqual({ singleProof: 1376, threeProofs: 2528 });
   });
 
   it("are frozen", () => {
@@ -66,7 +66,7 @@ describe("master op dummy signatures", () => {
     expect(Array.from(indices as bigint[], Number)).toEqual([0, 1]);
     expect(signatures[0]).toBe(createDummyZkSignature(proofCount));
     expect(signatures[1]).toBe(createDummyCosignSignature());
-    const [, , , proofs] = abi.decode(["uint256[6]", "uint256[]", "uint256[]", "uint256[8][]"], signatures[0]);
+    const [, , , proofs] = abi.decode(["uint256[6]", "uint256[]", "uint256[]", "uint256[16][]"], signatures[0]);
     expect(proofs).toHaveLength(proofCount);
     expect(ethers.getBytes(signature)).toHaveLength(
       proofCount === 1 ? MASTER_OP_SIGNATURE_LENGTH.singleProof : MASTER_OP_SIGNATURE_LENGTH.threeProofs

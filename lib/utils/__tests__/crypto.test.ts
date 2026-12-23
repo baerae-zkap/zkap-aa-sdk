@@ -5,15 +5,12 @@
  * - formattingModulorN: formats bytes for ZK circuits
  * - calculateMaxClaimLen: calculates maximum claim length
  * - padStr: pads a string
- * - padAndStrToFieldsBN254: pads then converts to BN254 fields
+ * - padAndStrToFields: pads then converts to scalar field elements
  *
  * Default export (cryptoUtils):
  * - sha256BlockCompress: SHA256 partial update (block compression for ZK circuits)
  * - getOutOfCircuitHashSegment: extracts the hash segment from a JWT
  * - Utf8ToUint8Array: UTF8 → Uint8Array
- * - commonVkParser: common VK parser
- * - userSpecificVkParser: user-specific VK parser
- * - userSpecificVkToStringArray: converts VK to string array
  * - getSignedMessageHash: Ethereum signed message hash
  */
 
@@ -21,7 +18,7 @@ import cryptoUtils, {
   formattingModulorN,
   calculateMaxClaimLen,
   padStr,
-  padAndStrToFieldsBN254,
+  padAndStrToFields,
 } from '../crypto';
 
 describe('crypto', () => {
@@ -66,8 +63,8 @@ describe('crypto', () => {
   });
 
   describe('calculateMaxClaimLen', () => {
-    it('should calculate max claim length for BN254 (default)', () => {
-      // BN254: MODULUS_BIT_SIZE = 254, LIMB_WIDTH = 31
+    it('should calculate max claim length for the BLS12-381 scalar field (default)', () => {
+      // BLS12-381: MODULUS_BIT_SIZE = 255, LIMB_WIDTH = 31
       // For input 50: ceil(50/31) * 31 = 2 * 31 = 62
       const result = calculateMaxClaimLen(50);
 
@@ -156,9 +153,9 @@ describe('crypto', () => {
     });
   });
 
-  describe('padAndStrToFieldsBN254', () => {
-    it('should pad and convert string to BN254 field elements', () => {
-      const result = padAndStrToFieldsBN254('test', 31, 0x00);
+  describe('padAndStrToFields', () => {
+    it('should pad and convert string to scalar field elements', () => {
+      const result = padAndStrToFields('test', 31, 0x00);
 
       expect(Array.isArray(result)).toBe(true);
       expect(result.length).toBe(1); // 31 bytes = 1 limb
@@ -167,15 +164,15 @@ describe('crypto', () => {
 
     it('should handle longer strings requiring multiple limbs', () => {
       const input = 'a'.repeat(50);
-      const result = padAndStrToFieldsBN254(input, 50, 0x00);
+      const result = padAndStrToFields(input, 50, 0x00);
 
       // 50 → maxClaimLen = 62 (2 limbs)
       expect(result.length).toBe(2);
     });
 
     it('should apply padding correctly', () => {
-      const result1 = padAndStrToFieldsBN254('abc', 31, 0x00);
-      const result2 = padAndStrToFieldsBN254('abc', 31, 0x20); // space padding
+      const result1 = padAndStrToFields('abc', 31, 0x00);
+      const result2 = padAndStrToFields('abc', 31, 0x20); // space padding
 
       // Different padding should produce different results
       expect(result1[0]).not.toBe(result2[0]);
@@ -263,113 +260,6 @@ describe('crypto', () => {
     });
   });
 
-  describe('cryptoUtils.commonVkParser', () => {
-    it('should parse 20-element verifying key', () => {
-      const vk = Array(20).fill('0').map((_, i) => `${i}`);
-      const result = cryptoUtils.commonVkParser(vk);
-
-      expect(Array.isArray(result)).toBe(true);
-      expect(result.length).toBe(5);
-
-      const [pairingVk, n, m0, sigma, omega] = result;
-      expect(pairingVk.length).toBe(5); // g1Gen, g2Gen, g2X, g1Z, g2Z
-      expect(n).toBe('16');
-      expect(m0).toBe('17');
-      expect(sigma).toBe('18');
-      expect(omega).toBe('19');
-    });
-
-    it('should correctly reorder elements for pairing', () => {
-      const vk = Array(20).fill('0').map((_, i) => `elem${i}`);
-      const [pairingVk] = cryptoUtils.commonVkParser(vk);
-
-      // g1Generator should be [vk[0], vk[1]]
-      expect(pairingVk[0]).toEqual(['elem0', 'elem1']);
-
-      // g2Generator should be [vk[3], vk[2], vk[5], vk[4]] (swapped pairs)
-      expect(pairingVk[1]).toEqual(['elem3', 'elem2', 'elem5', 'elem4']);
-    });
-  });
-
-  describe('cryptoUtils.userSpecificVkParser', () => {
-    it('should parse 16-element user VK with strings', () => {
-      const userVk = Array(16).fill('0').map((_, i) => `${i * 100}`);
-      const result = cryptoUtils.userSpecificVkParser(userVk);
-
-      expect(result.length).toBe(4); // g2Mu, g2MuX, g2MuZ, vAcc
-      expect(result[0].length).toBe(4);
-      expect(typeof result[0][0]).toBe('bigint');
-    });
-
-    it('should parse 16-element user VK with BigInts', () => {
-      const userVk = Array(16).fill(0n).map((_, i) => BigInt(i * 100));
-      const result = cryptoUtils.userSpecificVkParser(userVk);
-
-      expect(result.length).toBe(4);
-      expect(typeof result[0][0]).toBe('bigint');
-    });
-
-    it('should throw for wrong length input', () => {
-      const userVk = Array(15).fill('0');
-
-      expect(() => cryptoUtils.userSpecificVkParser(userVk)).toThrow('userVk length must be 16');
-    });
-
-    it('should correctly reorder elements', () => {
-      const userVk = Array(16).fill('0').map((_, i) => `${i}`);
-      const result = cryptoUtils.userSpecificVkParser(userVk);
-
-      // g2Mu should be [vk[1], vk[0], vk[3], vk[2]] (swapped pairs)
-      expect(result[0]).toEqual([1n, 0n, 3n, 2n]);
-    });
-  });
-
-  describe('cryptoUtils.userSpecificVkToStringArray', () => {
-    it('should convert userSpecificVk back to string array', () => {
-      const input: bigint[][] = [
-        [1n, 2n, 3n, 4n],
-        [5n, 6n, 7n, 8n],
-        [9n, 10n, 11n, 12n],
-        [13n, 14n, 15n, 16n],
-      ];
-      const result = cryptoUtils.userSpecificVkToStringArray(input);
-
-      expect(Array.isArray(result)).toBe(true);
-      expect(result.length).toBe(16);
-      expect(result.every(item => typeof item === 'string')).toBe(true);
-    });
-
-    it('should throw for wrong outer length', () => {
-      const input: bigint[][] = [
-        [1n, 2n, 3n, 4n],
-        [5n, 6n, 7n, 8n],
-        [9n, 10n, 11n, 12n],
-      ];
-
-      expect(() => cryptoUtils.userSpecificVkToStringArray(input)).toThrow('userSpecificVk must have 4 elements');
-    });
-
-    it('should throw for wrong inner length', () => {
-      const input: bigint[][] = [
-        [1n, 2n, 3n], // wrong length
-        [5n, 6n, 7n, 8n],
-        [9n, 10n, 11n, 12n],
-        [13n, 14n, 15n, 16n],
-      ];
-
-      expect(() => cryptoUtils.userSpecificVkToStringArray(input)).toThrow('Each element in userSpecificVk must have 4 elements');
-    });
-
-    it('should roundtrip with userSpecificVkParser', () => {
-      const original = Array(16).fill('0').map((_, i) => `${i * 1000}`);
-      const parsed = cryptoUtils.userSpecificVkParser(original);
-      const backToString = cryptoUtils.userSpecificVkToStringArray(parsed);
-
-      // Should be same values but possibly reordered
-      expect(backToString.length).toBe(16);
-    });
-  });
-
   describe('cryptoUtils.getOutOfCircuitHashSegment', () => {
     it('should extract hash segment from valid JWT', () => {
       // Create a minimal valid JWT structure
@@ -430,22 +320,22 @@ describe('crypto', () => {
     });
   });
 
-  describe('padAndStrToFieldsBN254 edge cases', () => {
+  describe('padAndStrToFields edge cases', () => {
     it('should handle string that needs padding to fill exactly one limb', () => {
       // 'a' padded to 31 bytes (1 limb)
-      const result = padAndStrToFieldsBN254('a', 31, 0x00);
+      const result = padAndStrToFields('a', 31, 0x00);
       expect(result.length).toBe(1);
     });
 
     it('should handle string that needs padding across multiple limbs', () => {
       // String of 10 chars, padded to 62 (2 limbs)
-      const result = padAndStrToFieldsBN254('abcdefghij', 62, 0x00);
+      const result = padAndStrToFields('abcdefghij', 62, 0x00);
       expect(result.length).toBe(2);
     });
 
     it('should handle userMaxClaimLen smaller than string length', () => {
       // String is 10 chars, userMaxClaimLen is 5, but after padding it becomes 31
-      const result = padAndStrToFieldsBN254('abcdefghij', 5, 0x00);
+      const result = padAndStrToFields('abcdefghij', 5, 0x00);
       // calculateMaxClaimLen(5) = 31, string is 10 chars so no padding needed
       // but 10 is not multiple of 31, so it gets padded to 31
       expect(result.length).toBe(1);

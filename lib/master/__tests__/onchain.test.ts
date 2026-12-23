@@ -34,8 +34,8 @@ import { loadVectors, type VectorPasskey } from "./fixtures/vectors";
 const { inputs, outputs } = loadVectors();
 const coder = ethers.AbiCoder.defaultAbiCoder();
 
-/** BN254 scalar field size (the order of the curve's prime subgroup). */
-const FIELD_SIZE = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
+/** BLS12-381 scalar field size (the order of the curve's prime subgroup). */
+const FIELD_SIZE = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001n;
 const UINT256_MAX = (1n << 256n) - 1n;
 
 // ---------------------------------------------------------------------------

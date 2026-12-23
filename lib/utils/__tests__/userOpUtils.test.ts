@@ -585,7 +585,7 @@ describe('createDummyZkSignature', () => {
   it('produces valid 1-of-1 ABI encoding when n=1', () => {
     const sig = createDummyZkSignature(1);
     const decoded = ethers.AbiCoder.defaultAbiCoder().decode(
-      ['uint256[6]', 'uint256[]', 'uint256[]', 'uint256[8][]'],
+      ['uint256[6]', 'uint256[]', 'uint256[]', 'uint256[16][]'],
       sig
     );
 
@@ -598,7 +598,7 @@ describe('createDummyZkSignature', () => {
   it('produces valid 3-of-3 ABI encoding when n=3', () => {
     const sig = createDummyZkSignature(3);
     const decoded = ethers.AbiCoder.defaultAbiCoder().decode(
-      ['uint256[6]', 'uint256[]', 'uint256[]', 'uint256[8][]'],
+      ['uint256[6]', 'uint256[]', 'uint256[]', 'uint256[16][]'],
       sig
     );
 
@@ -610,26 +610,26 @@ describe('createDummyZkSignature', () => {
   it('n>=3 produces 3-of-3 encoding', () => {
     const sig4 = createDummyZkSignature(4);
     const decoded = ethers.AbiCoder.defaultAbiCoder().decode(
-      ['uint256[6]', 'uint256[]', 'uint256[]', 'uint256[8][]'],
+      ['uint256[6]', 'uint256[]', 'uint256[]', 'uint256[16][]'],
       sig4
     );
     expect((decoded[1] as bigint[]).length).toBe(3);
   });
 
-  it('each proof entry has 8 elements (uint256[8])', () => {
+  it('each proof entry has 16 elements (uint256[16])', () => {
     const sig = createDummyZkSignature(1);
     const decoded = ethers.AbiCoder.defaultAbiCoder().decode(
-      ['uint256[6]', 'uint256[]', 'uint256[]', 'uint256[8][]'],
+      ['uint256[6]', 'uint256[]', 'uint256[]', 'uint256[16][]'],
       sig
     );
     const proofs = decoded[3] as bigint[][];
-    expect(proofs[0]).toHaveLength(8);
+    expect(proofs[0]).toHaveLength(16);
   });
 
   it('all values are MaxUint256 (dummy)', () => {
     const sig = createDummyZkSignature(1);
     const decoded = ethers.AbiCoder.defaultAbiCoder().decode(
-      ['uint256[6]', 'uint256[]', 'uint256[]', 'uint256[8][]'],
+      ['uint256[6]', 'uint256[]', 'uint256[]', 'uint256[16][]'],
       sig
     );
     // Public inputs (first field)

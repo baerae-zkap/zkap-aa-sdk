@@ -1,7 +1,7 @@
 import { ethers } from "ethers";
 import { accountMessageDigest } from "../accountMessage";
 import { AaOperationError, AaOperationErrorCode } from "../../errors";
-import { BN254_FR } from "../../utils/crypto";
+import { SNARK_SCALAR_FIELD } from "../../utils/crypto";
 import { loadInitialTxKeyVectors } from "../../__tests__/helpers/initialTxKeyVectors";
 
 const vectors = loadInitialTxKeyVectors();
@@ -54,8 +54,8 @@ describe("accountMessageDigest", () => {
       expect(result.digest).toBe(expected);
     });
 
-    it("digest mod p is the vector hSignUserOp", () => {
-      expect((BigInt(result.digest) % BN254_FR).toString()).toBe(output.hSignUserOp);
+    it("digest mod r is the vector hSignUserOp", () => {
+      expect((BigInt(result.digest) % SNARK_SCALAR_FIELD).toString()).toBe(output.hSignUserOp);
     });
 
     it("the message bytes are the vector textBytesHex", () => {

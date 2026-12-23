@@ -218,17 +218,3 @@ export type OAuthRS256KeyInfo = {
   /** When `true`, the on-chain verifier checks that the `sub` claim matches. */
   verifySub: boolean;
 };
-
-/**
- * Flattened key info for a ZK OAuth RS256 key, combining the multisig
- * weight with the user-specific verifying key for ergonomic use in builders.
- */
-export type ZkOAuthRS256KeyInfo = {
-  /** Voting weight of this key in a multisig threshold policy. */
-  weight: number;
-  /**
-   * User-specific verifying key (vk) elements derived from the ZK circuit,
-   * used by the on-chain verifier to validate ZK proofs for this identity.
-   */
-  userSpecificVk: string[];
-};

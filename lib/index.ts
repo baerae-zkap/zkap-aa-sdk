@@ -190,4 +190,3 @@ export type { WebAuthnNewKeyParams, ExistingKeyEntry } from "./helper/TxKeyHelpe
 // Provider config
 export { ZkapProviderConfig } from "./config/ZkapProviderConfig";
 export type { SocialProvider, ProviderEntry, ZkapProviderConfigOptions } from "./config/ZkapProviderConfig";
-export type { ProviderPreset } from "./config/presets";

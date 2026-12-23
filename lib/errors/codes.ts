@@ -113,7 +113,7 @@ export const AaOperationErrorCode = {
 
   // CONFIG — library/provider configuration
   CONFIG_REQUIRED_FIELD_MISSING: "ZKAP_AA_OP_CONFIG_REQUIRED_FIELD_MISSING", // required config absent
-  CONFIG_UNSUPPORTED:            "ZKAP_AA_OP_CONFIG_UNSUPPORTED",            // unknown preset/provider
+  CONFIG_UNSUPPORTED:            "ZKAP_AA_OP_CONFIG_UNSUPPORTED",            // unknown provider
 
   // STATE — builder used before its prerequisites
   STATE_MISSING_DEPENDENCY:      "ZKAP_AA_OP_STATE_MISSING_DEPENDENCY", // injected dep absent (provider, paymaster service)
@@ -124,8 +124,8 @@ export const AaOperationErrorCode = {
   ENCODE_PARSE_FAILED:           "ZKAP_AA_OP_ENCODE_PARSE_FAILED",      // callData parse / unsupported function
 
   // CRYPTO — low-level cryptographic validation
-  CRYPTO_FIELD_RANGE:            "ZKAP_AA_OP_CRYPTO_FIELD_RANGE",       // BN254 scalar field range
-  CRYPTO_INVALID_LENGTH:         "ZKAP_AA_OP_CRYPTO_INVALID_LENGTH",    // byte-length multiple, vk length
+  CRYPTO_FIELD_RANGE:            "ZKAP_AA_OP_CRYPTO_FIELD_RANGE",       // BLS12-381 scalar / base field range
+  CRYPTO_INVALID_LENGTH:         "ZKAP_AA_OP_CRYPTO_INVALID_LENGTH",    // byte-length multiple
   CRYPTO_CLAIM_NOT_FOUND:        "ZKAP_AA_OP_CRYPTO_CLAIM_NOT_FOUND",   // JWT payload claim/offset not found
 
   // SIGNER — authentication / proof / key material
