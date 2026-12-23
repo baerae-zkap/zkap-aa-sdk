@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+Final release of 0.4.0. It contains every change listed under 0.4.0-rc.1
+below, plus the following.
+
 ### Removed
 
 - **BREAKING:** `ZkapProviderConfig.fromPreset()`, the `ProviderPreset` type
