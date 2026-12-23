@@ -6,17 +6,17 @@
  * not carry them: compute them with the ZKAP zk prover SDK.
  *
  * Usage:
- *   // Company product preset (default: 'embedded-zkap')
- *   const config = ZkapProviderConfig.fromPreset('embedded-zkap');
- *
- *   // Third-party custom config
- *   const config = ZkapProviderConfig.custom({ providers: { ... } });
+ *   const config = ZkapProviderConfig.custom({
+ *     providers: {
+ *       GOOGLE: { clientId: '...' },
+ *       KAKAO: { clientId: '...' },
+ *       APPLE: { clientId: '...' },
+ *     },
+ *   });
  *
  *   config.getClientId('GOOGLE');  // → OAuth client ID
  */
 
-import { PRESETS } from "./presets";
-import type { ProviderPreset } from "./presets";
 import { AaOperationError, AaOperationErrorCode } from "../errors";
 
 export type SocialProvider = "GOOGLE" | "KAKAO" | "APPLE";
@@ -37,25 +37,7 @@ export class ZkapProviderConfig {
     this.config = config;
   }
 
-  /**
-   * Create from a built-in product preset.
-   * @param preset - 'embedded-zkap' (default) or 'zkap-web3'
-   */
-  static fromPreset(preset: ProviderPreset = "embedded-zkap"): ZkapProviderConfig {
-    const data = PRESETS[preset];
-    if (!data) {
-      throw new AaOperationError({
-        code: AaOperationErrorCode.CONFIG_UNSUPPORTED,
-        operation: "from_preset",
-        message: `Unknown preset: ${preset}. Available: ${Object.keys(PRESETS).join(", ")}`,
-      });
-    }
-    return new ZkapProviderConfig(data);
-  }
-
-  /**
-   * Create with custom provider configuration (for third-party apps).
-   */
+  /** Create from the app's own OAuth client IDs. The package ships none. */
   static custom(options: ZkapProviderConfigOptions): ZkapProviderConfig {
     return new ZkapProviderConfig(options);
   }
@@ -67,7 +49,7 @@ export class ZkapProviderConfig {
       throw new AaOperationError({
         code: AaOperationErrorCode.CONFIG_REQUIRED_FIELD_MISSING,
         operation: "get_client_id",
-        message: `Provider ${provider} has no clientId configured in this preset`,
+        message: `Provider ${provider} has no clientId configured`,
       });
     }
     return entry.clientId;
